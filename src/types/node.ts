@@ -19,6 +19,13 @@ export interface Node {
   last_update_ddns?: string | null
   created_at?: string
   updated_at?: string
+  /** true si el nodo tiene API key; el secreto no se vuelve a leer por API. */
+  api_key_configured?: boolean
+}
+
+/** Respuesta al crear nodo o rotar API key (secreto solo una vez). */
+export interface NodeWithApiKeyOut extends Node {
+  api_key: string
 }
 
 /** Cuerpo para crear un nodo (`NodeCreate`): obligatorios name y mac_address. */

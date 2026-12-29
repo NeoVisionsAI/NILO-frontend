@@ -6,6 +6,8 @@ import { geocodeForward, geocodeReverse } from '@/services/geocoding.service'
 import { toast } from '@/lib/toast'
 import type { NodeCreate } from '@/types'
 import { useClinicalData } from '../../context/ClinicalDataContext'
+import { NodeApiKeyRevealModal } from '@/components/nodes/NodeApiKeyRevealModal'
+import '@/components/nodes/NodeApiKeyRevealModal.css'
 import { NodeLocationMap } from './NodeLocationMap'
 import './AddNodePage.css'
 
@@ -45,6 +47,7 @@ export function AddNodePage() {
   const [geoStatus, setGeoStatus] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [apiKeyReveal, setApiKeyReveal] = useState<{ nodeName: string; apiKey: string } | null>(null)
 
   const forwardTimer = useRef<number>()
   const reverseTimer = useRef<number>()
@@ -233,8 +236,13 @@ export function AddNodePage() {
 
     setSubmitting(true)
     try {
-      await createNode(body)
-      navigate(ROOT_PATHS.doctor)
+      const created = await createNode(body)
+      if (created.api_key) {
+        setApiKeyReveal({ nodeName: created.name, apiKey: created.api_key })
+      } else {
+        toast.success(`Nodo «${created.name}» creado correctamente.`)
+        navigate(ROOT_PATHS.doctor)
+      }
     } catch {
       /* el cliente API ya muestra el toast de error */
     } finally {
@@ -408,6 +416,18 @@ export function AddNodePage() {
           </form>
         </div>
       )}
+
+      <NodeApiKeyRevealModal
+        open={Boolean(apiKeyReveal)}
+        nodeName={apiKeyReveal?.nodeName ?? ''}
+        apiKey={apiKeyReveal?.apiKey ?? ''}
+        mode="create"
+        onClose={() => {
+          setApiKeyReveal(null)
+          toast.success('Nodo creado. Configura la API key en nilo-node.')
+          navigate(ROOT_PATHS.doctor)
+        }}
+      />
     </div>
   )
 }

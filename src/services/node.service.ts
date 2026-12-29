@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { Node, NodeCreate, NodeUpdate } from '@/types'
+import type { Node, NodeCreate, NodeUpdate, NodeWithApiKeyOut } from '@/types'
 
 export interface ListNodesParams {
   skip?: number
@@ -16,8 +16,12 @@ export const nodeService = {
     return api.get<Node>(`/nodes/${id}`)
   },
 
-  create(body: NodeCreate): Promise<Node> {
-    return api.post<Node>('/nodes', body)
+  create(body: NodeCreate): Promise<NodeWithApiKeyOut> {
+    return api.post<NodeWithApiKeyOut>('/nodes', body)
+  },
+
+  rotateApiKey(id: string): Promise<NodeWithApiKeyOut> {
+    return api.post<NodeWithApiKeyOut>(`/nodes/${id}/rotate-api-key`, {})
   },
 
   update(id: string, body: NodeUpdate): Promise<Node> {

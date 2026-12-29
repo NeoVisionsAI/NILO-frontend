@@ -1,0 +1,119 @@
+.nilo-nk-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.nilo-nk-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.nilo-nk-modal__panel {
+  position: relative;
+  width: min(520px, 100%);
+  padding: 22px 24px 20px;
+  border-radius: 16px;
+  background: var(--m3-surface-container-lowest, #fff);
+  border: 1px solid var(--m3-outline-variant, var(--color-border));
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+.nilo-nk-modal__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.nilo-nk-modal__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-primary, #0369a1) 12%, transparent);
+  color: var(--color-primary, #0369a1);
+}
+
+.nilo-nk-modal__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.nilo-nk-modal__subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-text-muted, var(--m3-on-surface-variant));
+}
+
+.nilo-nk-modal__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: color-mix(in srgb, #f59e0b 12%, var(--color-surface, #fff));
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--color-border));
+}
+
+.nilo-nk-modal__key-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nilo-nk-modal__key {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-surface-muted, #f1f5f9);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-all;
+  font-family: ui-monospace, Menlo, Monaco, monospace;
+}
+
+.nilo-nk-modal__copy {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nilo-nk-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.nilo-nk-modal__btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  border: none;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}

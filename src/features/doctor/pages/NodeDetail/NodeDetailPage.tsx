@@ -6,6 +6,7 @@ import { useClinicalData } from '../../context/ClinicalDataContext'
 import { ROOT_PATHS } from '@/router/paths'
 import { findNodeSection, resolveNodeSections, type NodeSectionId } from './node-sections'
 import { NodeSectionContent } from './NodeSectionContent'
+import { NodeApiKeyBadge } from '@/components/nodes/NodeApiKeyBadge'
 import './NodeDetailPage.css'
 
 /**
@@ -78,6 +79,9 @@ export function NodeDetailPage() {
           </span>
           <div className="nilo-ndetail__info">
             <h1 className="nilo-ndetail__name">{node.name}</h1>
+            <div style={{ marginTop: 6 }}>
+              <NodeApiKeyBadge configured={node.api_key_configured} />
+            </div>
             <p className="nilo-ndetail__meta">
               <span>{node.mac_address}</span>
               {node.location && (

@@ -19,6 +19,7 @@ import {
   type Node,
   type NodeCreate,
   type NodeUpdate,
+  type NodeWithApiKeyOut,
   type PatientUser,
   type PatientUserCreate,
   type PatientUserUpdate,
@@ -39,9 +40,15 @@ interface ClinicalDataValue {
   ) => Promise<{ patient: PatientUser; session: MonitoringSession | null }>
   assignPatientNode: (patientId: string, nodeId: string | null) => Promise<PatientUser>
   deletePatient: (id: string) => Promise<void>
-  createNode: (body: NodeCreate) => Promise<Node>
+  createNode: (body: NodeCreate) => Promise<NodeWithApiKeyOut>
   updateNode: (id: string, body: NodeUpdate) => Promise<Node>
+  rotateNodeApiKey: (id: string) => Promise<NodeWithApiKeyOut>
   deleteNode: (id: string) => Promise<void>
+}
+
+function nodeWithoutSecret<T extends NodeWithApiKeyOut>(record: T): Node {
+  const { api_key: _secret, ...rest } = record
+  return rest
 }
 
 const ClinicalDataContext = createContext<ClinicalDataValue | undefined>(undefined)
@@ -140,9 +147,14 @@ export function ClinicalDataProvider({ children }: { children: ReactNode }) {
 
   const createNode = useCallback(async (body: NodeCreate) => {
     const created = await nodeService.create(body)
-    setNodes((prev) => [...prev, created])
-    toast.success(`Nodo «${created.name}» creado correctamente.`)
+    setNodes((prev) => [...prev, nodeWithoutSecret(created)])
     return created
+  }, [])
+
+  const rotateNodeApiKey = useCallback(async (id: string) => {
+    const result = await nodeService.rotateApiKey(id)
+    setNodes((prev) => prev.map((n) => (n.id === id ? nodeWithoutSecret(result) : n)))
+    return result
   }, [])
 
   const updateNode = useCallback(async (id: string, body: NodeUpdate) => {
@@ -172,6 +184,7 @@ export function ClinicalDataProvider({ children }: { children: ReactNode }) {
       deletePatient,
       createNode,
       updateNode,
+      rotateNodeApiKey,
       deleteNode,
     }),
     [
@@ -187,6 +200,7 @@ export function ClinicalDataProvider({ children }: { children: ReactNode }) {
       deletePatient,
       createNode,
       updateNode,
+      rotateNodeApiKey,
       deleteNode,
     ],
   )

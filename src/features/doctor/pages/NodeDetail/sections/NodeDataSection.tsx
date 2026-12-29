@@ -4,6 +4,9 @@ import { geocodeForward, geocodeReverse } from '@/services/geocoding.service'
 import { toast } from '@/lib/toast'
 import type { Node, NodeUpdate } from '@/types'
 import { useClinicalData } from '../../../context/ClinicalDataContext'
+import { NodeApiKeyControls } from '@/components/nodes/NodeApiKeyControls'
+import { NodeApiKeyRevealModal } from '@/components/nodes/NodeApiKeyRevealModal'
+import '@/components/nodes/NodeApiKeyRevealModal.css'
 import { NodeLocationMap } from '../../AddNode/NodeLocationMap'
 
 interface NodeForm {
@@ -45,8 +48,9 @@ interface NodeDataSectionProps {
 }
 
 export function NodeDataSection({ node }: NodeDataSectionProps) {
-  const { updateNode } = useClinicalData()
+  const { updateNode, rotateNodeApiKey } = useClinicalData()
   const [form, setForm] = useState<NodeForm>(() => nodeToForm(node))
+  const [apiKeyReveal, setApiKeyReveal] = useState<{ nodeName: string; apiKey: string } | null>(null)
   const [geoStatus, setGeoStatus] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -216,7 +220,23 @@ export function NodeDataSection({ node }: NodeDataSectionProps) {
   }
 
   return (
+    <>
     <form className="nilo-ndetail-section nilo-ndetail-section--data nilo-ndetail-form" onSubmit={handleSubmit}>
+      <section className="nilo-ndetail-form__block">
+        <h3 className="nilo-ndetail-form__block-title">
+          <MaterialIcon name="vpn_key" size={20} />
+          API key (nilo-node)
+        </h3>
+        <p className="nilo-ndetail-form__geostatus" style={{ marginBottom: 'var(--space-2)' }}>
+          La clave solo se muestra al crear o rotar. El navegador sigue autenticado con JWT.
+        </p>
+        <NodeApiKeyControls
+          node={node}
+          onRotate={() => rotateNodeApiKey(node.id)}
+          onRevealed={({ apiKey }) => setApiKeyReveal({ nodeName: node.name, apiKey })}
+        />
+      </section>
+
       <section className="nilo-ndetail-form__block">
         <h3 className="nilo-ndetail-form__block-title">
           <MaterialIcon name="dns" size={20} />
@@ -332,5 +352,14 @@ export function NodeDataSection({ node }: NodeDataSectionProps) {
         </button>
       </div>
     </form>
+
+    <NodeApiKeyRevealModal
+      open={Boolean(apiKeyReveal)}
+      nodeName={apiKeyReveal?.nodeName ?? ''}
+      apiKey={apiKeyReveal?.apiKey ?? ''}
+      mode="rotate"
+      onClose={() => setApiKeyReveal(null)}
+    />
+    </>
   )
 }

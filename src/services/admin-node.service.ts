@@ -1,5 +1,11 @@
 import { api } from './api'
-import type { AdminNode, AdminNodeCreate, AdminNodeListParams, AdminNodeUpdate } from '@/types'
+import type {
+  AdminNode,
+  AdminNodeCreate,
+  AdminNodeListParams,
+  AdminNodeUpdate,
+  NodeWithApiKeyOut,
+} from '@/types'
 import { buildQueryString } from '@/types/admin-common'
 
 export const adminNodeService = {
@@ -11,8 +17,12 @@ export const adminNodeService = {
     return api.get<AdminNode>(`/admin/nodes/${id}`)
   },
 
-  create(body: AdminNodeCreate): Promise<AdminNode> {
-    return api.post<AdminNode>('/admin/nodes', body)
+  create(body: AdminNodeCreate): Promise<NodeWithApiKeyOut> {
+    return api.post<NodeWithApiKeyOut>('/admin/nodes', body)
+  },
+
+  rotateApiKey(id: string): Promise<NodeWithApiKeyOut> {
+    return api.post<NodeWithApiKeyOut>(`/admin/nodes/${id}/rotate-api-key`, {})
   },
 
   update(id: string, body: AdminNodeUpdate): Promise<AdminNode> {

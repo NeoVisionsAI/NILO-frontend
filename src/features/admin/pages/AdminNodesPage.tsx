@@ -21,6 +21,10 @@ import {
 import { useAdminList, type AdminListFilters } from '../hooks/useAdminList'
 import { formatRelativeTime, formatUptime, isHeartbeatStale } from '../utils/format'
 import { toast } from '@/lib/toast'
+import { NodeApiKeyBadge } from '@/components/nodes/NodeApiKeyBadge'
+import { NodeApiKeyControls } from '@/components/nodes/NodeApiKeyControls'
+import { NodeApiKeyRevealModal } from '@/components/nodes/NodeApiKeyRevealModal'
+import '@/components/nodes/NodeApiKeyRevealModal.css'
 
 const NODE_FILTERS = [
   { key: 'name' as const, label: 'Nombre' },
@@ -56,6 +60,11 @@ export function AdminNodesPage() {
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<AdminNode | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [apiKeyReveal, setApiKeyReveal] = useState<{
+    nodeName: string
+    apiKey: string
+    mode: 'create' | 'rotate'
+  } | null>(null)
 
   function openCreate() {
     setEditing(null)
@@ -81,8 +90,15 @@ export function AdminNodesPage() {
         await adminNodeService.update(editing.id, formToNodeUpdate(form))
         toast.success('Nodo actualizado.')
       } else {
-        await adminNodeService.create(formToNodeCreate(form))
+        const created = await adminNodeService.create(formToNodeCreate(form))
         toast.success('Nodo creado.')
+        if (created.api_key) {
+          setApiKeyReveal({
+            nodeName: created.name,
+            apiKey: created.api_key,
+            mode: 'create',
+          })
+        }
       }
       setModalOpen(false)
       await list.reload()
@@ -147,6 +163,7 @@ export function AdminNodesPage() {
                 <th>IP pública</th>
                 <th>Último heartbeat</th>
                 <th>SSH</th>
+                <th>API key</th>
                 <th>Uptime</th>
                 <th />
               </tr>
@@ -169,9 +186,21 @@ export function AdminNodesPage() {
                         {n.ssh_enabled ? 'Sí' : 'No'}
                       </Badge>
                     </td>
+                    <td>
+                      <NodeApiKeyBadge configured={n.api_key_configured} />
+                    </td>
                     <td>{formatUptime(n.uptime_seconds)}</td>
                     <td>
                       <div className="admin-row-actions">
+                        <NodeApiKeyControls
+                          compact
+                          hideBadge
+                          node={n}
+                          onRotate={() => adminNodeService.rotateApiKey(n.id)}
+                          onRevealed={({ apiKey }) =>
+                            setApiKeyReveal({ nodeName: n.name, apiKey, mode: 'rotate' })
+                          }
+                        />
                         <Button size="sm" variant="ghost" onClick={() => openEdit(n)}>
                           Editar
                         </Button>
@@ -214,6 +243,14 @@ export function AdminNodesPage() {
       >
         {editing && (
           <div className="u-stack" style={{ marginBottom: 'var(--space-4)' }}>
+            <NodeApiKeyControls
+              node={editing}
+              onRotate={() => adminNodeService.rotateApiKey(editing.id)}
+              onRevealed={({ apiKey }) => {
+                setApiKeyReveal({ nodeName: editing.name, apiKey, mode: 'rotate' })
+                void list.reload()
+              }}
+            />
             <p className="u-muted" style={{ fontSize: 'var(--text-sm)' }}>
               IP privada: {editing.private_ip ?? '—'} · DDNS: {editing.ddns ?? '—'} · Heartbeat:{' '}
               {formatRelativeTime(editing.last_heartbeat)}
@@ -248,6 +285,17 @@ export function AdminNodesPage() {
         busy={deleting}
         onConfirm={() => void handleDelete()}
         onCancel={() => !deleting && setDeleteTarget(null)}
+      />
+
+      <NodeApiKeyRevealModal
+        open={Boolean(apiKeyReveal)}
+        nodeName={apiKeyReveal?.nodeName ?? ''}
+        apiKey={apiKeyReveal?.apiKey ?? ''}
+        mode={apiKeyReveal?.mode ?? 'create'}
+        onClose={() => {
+          setApiKeyReveal(null)
+          void list.reload()
+        }}
       />
     </div>
   )
