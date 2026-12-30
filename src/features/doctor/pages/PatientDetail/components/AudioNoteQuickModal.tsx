@@ -62,6 +62,7 @@ export function AudioNoteQuickModal({
   const [uploading, setUploading] = useState(false)
   const [savedClip, setSavedClip] = useState<AudioRecording | null>(null)
   const [playUrl, setPlayUrl] = useState<string | null>(null)
+  const [transcriptionDirty, setTranscriptionDirty] = useState(false)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
@@ -71,6 +72,14 @@ export function AudioNoteQuickModal({
   const sessionId = session?.id ?? sessionIdFallback ?? null
   const sessionActive = monitoringActive && session?.status === 'active'
   const busy = recording || uploading
+
+  function requestClose() {
+    if (transcriptionDirty) {
+      toast.info('Confirma o guarda la transcripción antes de cerrar.')
+      return
+    }
+    onClose()
+  }
 
   const sessionLabel = session
     ? formatExploreSessionLabel(session)
@@ -97,6 +106,7 @@ export function AudioNoteQuickModal({
       return null
     })
     setUploading(false)
+    setTranscriptionDirty(false)
   }
 
   useEffect(() => {
@@ -147,7 +157,7 @@ export function AudioNoteQuickModal({
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose()
+      if (e.key === 'Escape' && !busy) requestClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -264,7 +274,7 @@ export function AudioNoteQuickModal({
 
   const dialog = (
     <div className="nilo-anote-modal m3" role="dialog" aria-modal="true" aria-labelledby="nilo-anote-modal-title">
-      <div className="nilo-anote-modal__backdrop" onClick={() => !busy && onClose()} />
+      <div className="nilo-anote-modal__backdrop" onClick={() => !busy && requestClose()} />
       <div className="nilo-anote-modal__panel">
         <header className="nilo-anote-modal__head">
           <span className="nilo-anote-modal__head-icon" aria-hidden>
@@ -281,7 +291,7 @@ export function AudioNoteQuickModal({
             className="nilo-anote-modal__close"
             aria-label="Cerrar"
             disabled={busy}
-            onClick={onClose}
+            onClick={requestClose}
           >
             <MaterialIcon name="close" size={22} />
           </button>
@@ -383,11 +393,17 @@ export function AudioNoteQuickModal({
             editable
             autoStartTranscription
             onClipChange={setSavedClip}
+            onDirtyChange={setTranscriptionDirty}
           />
         ) : null}
 
         <footer className="nilo-anote-modal__actions">
-          <button type="button" className="nilo-anote-modal__btn nilo-anote-modal__btn--ghost" onClick={onClose} disabled={busy}>
+          <button
+            type="button"
+            className="nilo-anote-modal__btn nilo-anote-modal__btn--ghost"
+            onClick={requestClose}
+            disabled={busy}
+          >
             {savedClip ? 'Cerrar' : 'Cancelar'}
           </button>
         </footer>

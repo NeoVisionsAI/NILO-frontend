@@ -28,6 +28,14 @@ export const audioRecordingService = {
     return api.post<AudioRecording>(`/audio/${audioId}/confirm`, {})
   },
 
+  /** Persiste texto aceptado/corregido en Mongo (`audio_recordings.transcription`). */
+  saveTranscription(audioId: string, transcription: string): Promise<AudioRecording> {
+    return api.patch<AudioRecording>(`/audio/${audioId}/transcription`, {
+      transcription,
+      transcription_status: 'done',
+    })
+  },
+
   updateTranscription(
     audioId: string,
     transcription: string,

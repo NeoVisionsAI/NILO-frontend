@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { toast } from '@/lib/toast'
 import {
@@ -18,12 +18,13 @@ import './VoiceNoteTranscriptBlock.css'
 
 interface VoiceNoteTranscriptBlockProps {
   clip: AudioRecording
-  /** Permite editar y PATCH manual (módulo nota de audio). */
+  /** Textarea editable + PATCH (modal / detalle nota de audio). */
   editable?: boolean
   /** Tras upload sin AUTO_TRANSCRIBE: dispara POST async una vez si status `none`. */
   autoStartTranscription?: boolean
   onClipChange?: (clip: AudioRecording) => void
-  /** Texto multilínea en explorar; una línea en listados compactos. */
+  /** true si el borrador difiere del texto persistido en Mongo. */
+  onDirtyChange?: (dirty: boolean) => void
   compact?: boolean
 }
 
@@ -32,6 +33,7 @@ export function VoiceNoteTranscriptBlock({
   editable = false,
   autoStartTranscription = false,
   onClipChange,
+  onDirtyChange,
   compact = false,
 }: VoiceNoteTranscriptBlockProps) {
   const [localBusy, setLocalBusy] = useState(false)
@@ -40,12 +42,20 @@ export function VoiceNoteTranscriptBlock({
   const [saving, setSaving] = useState(false)
   const pollGenRef = useRef(0)
 
+  const persistedText = clip.transcription ?? ''
+
   useEffect(() => {
     setDraft(clip.transcription ?? '')
   }, [clip.id, clip.transcription])
 
+  const dirty = useMemo(() => draft.trim() !== persistedText.trim(), [draft, persistedText])
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+
   const status = normalizeTranscriptionStatus(clip.transcription_status)
-  const hasText = Boolean(clip.transcription?.trim())
+  const hasPersistedText = Boolean(persistedText.trim())
   const showTimeout = pollTimedOut
   const showFailed = status === 'failed' && !showTimeout
   const pending =
@@ -53,7 +63,9 @@ export function VoiceNoteTranscriptBlock({
   const showGenerate =
     !pending &&
     !showTimeout &&
-    (status === 'none' || showFailed || (!hasText && status !== 'done'))
+    (status === 'none' || showFailed || (!hasPersistedText && status !== 'done'))
+  const canPersist = editable && !pending && !saving
+  const saveLabel = dirty ? 'Guardar corrección' : 'Confirmar transcripción'
 
   const mergeClip = useCallback(
     (next: AudioRecording) => {
@@ -123,7 +135,7 @@ export function VoiceNoteTranscriptBlock({
       mergeClip(updated)
       const nextStatus = normalizeTranscriptionStatus(updated.transcription_status)
       if (nextStatus === 'done') {
-        toast.success('Transcripción lista.')
+        toast.info('Revisa el texto y confírmalo para dejarlo registrado en la sesión.')
       }
     } catch (err) {
       if (err instanceof VoiceTranscriptionError) {
@@ -154,17 +166,12 @@ export function VoiceNoteTranscriptBlock({
 
   runTranscribeRef.current = runTranscribe
 
-  async function saveManual() {
-    const text = draft.trim()
-    if (!text) {
-      toast.info('Escribe el texto de la transcripción.')
-      return
-    }
+  async function persistTranscription() {
     setSaving(true)
     try {
-      const updated = await audioRecordingService.updateTranscription(clip.id, text, 'done')
+      const updated = await audioRecordingService.saveTranscription(clip.id, draft.trim())
       mergeClip(updated)
-      toast.success('Transcripción guardada.')
+      toast.success(dirty ? 'Transcripción guardada en la sesión.' : 'Transcripción confirmada.')
     } catch {
       toast.error('No se pudo guardar la transcripción.')
     } finally {
@@ -195,10 +202,10 @@ export function VoiceNoteTranscriptBlock({
         </div>
       )
     }
-    if (hasText) {
+    if (hasPersistedText) {
       return (
-        <p className="nilo-vtrans nilo-vtrans--compact" title={clip.transcription ?? undefined}>
-          {clip.transcription}
+        <p className="nilo-vtrans nilo-vtrans--compact" title={persistedText}>
+          {persistedText}
         </p>
       )
     }
@@ -214,7 +221,7 @@ export function VoiceNoteTranscriptBlock({
         </div>
       )
     }
-    if (!hasText && showGenerate && onClipChange) {
+    if (!hasPersistedText && showGenerate && onClipChange) {
       return (
         <button type="button" className="nilo-vtrans__link" onClick={() => void runTranscribe()}>
           Generar transcripción
@@ -244,32 +251,43 @@ export function VoiceNoteTranscriptBlock({
           <MaterialIcon name="progress_activity" size={20} className="nilo-vtrans__spin" />
           Transcribiendo…
         </p>
-      ) : showTimeout ? (
-        <p className="nilo-vtrans__error" role="alert">
-          {TRANSCRIPTION_TIMEOUT_USER_MESSAGE}
-        </p>
-      ) : showFailed ? (
-        <p className="nilo-vtrans__error" role="alert">
-          {TRANSCRIPTION_FAILED_USER_MESSAGE}
-        </p>
-      ) : editable ? (
-        <label className="nilo-vtrans__field">
-          <textarea
-            className="nilo-vtrans__textarea"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={6}
-            placeholder={
-              status === 'failed'
-                ? 'La transcripción automática falló. Escribe o corrige el texto…'
-                : 'Texto transcrito o corrección manual…'
-            }
-          />
-        </label>
-      ) : hasText ? (
-        <p className="nilo-vtrans__text">{clip.transcription}</p>
       ) : (
-        <p className="nilo-vtrans__empty">Aún no hay texto transcrito para esta nota.</p>
+        <>
+          {showTimeout ? (
+            <p className="nilo-vtrans__error" role="alert">
+              {TRANSCRIPTION_TIMEOUT_USER_MESSAGE}
+            </p>
+          ) : null}
+          {showFailed ? (
+            <p className="nilo-vtrans__error" role="alert">
+              {TRANSCRIPTION_FAILED_USER_MESSAGE}
+            </p>
+          ) : null}
+          {editable ? (
+            <label className="nilo-vtrans__field">
+              <span className="nilo-vtrans__hint">
+                Revisa el texto automático, corrígelo si hace falta y confírmalo para que quede guardado en la sesión.
+              </span>
+              <textarea
+                className="nilo-vtrans__textarea"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={6}
+                disabled={saving}
+                placeholder={
+                  showFailed
+                    ? 'Escribe la transcripción manualmente o reintenta la automática…'
+                    : 'Texto transcrito (Whisper) — corrige si hace falta y confirma…'
+                }
+              />
+              {dirty ? <span className="nilo-vtrans__unsaved">Cambios sin guardar en el servidor</span> : null}
+            </label>
+          ) : hasPersistedText ? (
+            <p className="nilo-vtrans__text">{persistedText}</p>
+          ) : (
+            <p className="nilo-vtrans__empty">Aún no hay texto transcrito para esta nota.</p>
+          )}
+        </>
       )}
 
       <div className="nilo-vtrans__actions">
@@ -284,15 +302,15 @@ export function VoiceNoteTranscriptBlock({
             {showFailed || showTimeout ? 'Reintentar transcripción' : 'Generar transcripción'}
           </button>
         ) : null}
-        {editable && !pending ? (
+        {canPersist ? (
           <button
             type="button"
             className="nilo-vtrans__btn nilo-vtrans__btn--primary"
             disabled={saving}
-            onClick={() => void saveManual()}
+            onClick={() => void persistTranscription()}
           >
-            <MaterialIcon name="save" size={18} />
-            {saving ? 'Guardando…' : 'Guardar corrección'}
+            <MaterialIcon name={dirty ? 'save' : 'check'} size={18} />
+            {saving ? 'Guardando…' : saveLabel}
           </button>
         ) : null}
       </div>
