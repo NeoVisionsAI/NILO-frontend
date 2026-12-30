@@ -15,9 +15,13 @@ import { audioRecordingService } from '@/services/audio-recording.service'
 import type { AudioRecording, MonitoringSession } from '@/types/monitoring-session'
 import { formatExploreSessionLabel } from '../tabs/explore/ExploreSessionPicker'
 import { useClinicalPatientResolution } from './condata/useClinicalPatientResolution'
+import { MicInputWaveform } from '@/components/audio/MicInputWaveform'
+import { StaticAudioWaveform } from '@/components/audio/StaticAudioWaveform'
 import { VoiceNoteTranscriptBlock } from './VoiceNoteTranscriptBlock'
 import './AudioNoteQuickModal.css'
 import './VoiceNoteTranscriptBlock.css'
+import '@/components/audio/MicInputWaveform.css'
+import '@/components/audio/StaticAudioWaveform.css'
 
 interface AudioNoteQuickModalProps {
   open: boolean
@@ -63,6 +67,7 @@ export function AudioNoteQuickModal({
   const [savedClip, setSavedClip] = useState<AudioRecording | null>(null)
   const [playUrl, setPlayUrl] = useState<string | null>(null)
   const [transcriptionDirty, setTranscriptionDirty] = useState(false)
+  const [captureStream, setCaptureStream] = useState<MediaStream | null>(null)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
@@ -92,6 +97,7 @@ export function AudioNoteQuickModal({
     mediaRecorderRef.current = null
     mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
     mediaStreamRef.current = null
+    setCaptureStream(null)
     chunksRef.current = []
     startedAtRef.current = null
     setRecording(false)
@@ -201,6 +207,7 @@ export function AudioNoteQuickModal({
       }
       mediaRecorderRef.current = recorder
       mediaStreamRef.current = stream
+      setCaptureStream(stream)
       startedAtRef.current = new Date()
       recorder.start()
       setRecording(true)
@@ -271,6 +278,7 @@ export function AudioNoteQuickModal({
   }
 
   const canRecord = sessionActive && Boolean(clinicalPatient?.id) && Boolean(sessionId) && !resolvingPatient
+  const showMicMonitor = canRecord && !savedClip && !uploading
 
   const dialog = (
     <div className="nilo-anote-modal m3" role="dialog" aria-modal="true" aria-labelledby="nilo-anote-modal-title">
@@ -325,7 +333,7 @@ export function AudioNoteQuickModal({
           </p>
         ) : null}
 
-        {micDevices.length > 1 ? (
+        {micDevices.length > 0 ? (
           <label className="nilo-anote-modal__field">
             <span className="nilo-anote-modal__field-label">Micrófono</span>
             <select
@@ -344,6 +352,13 @@ export function AudioNoteQuickModal({
         ) : micsLoading ? (
           <p className="nilo-anote-modal__hint">Detectando micrófonos…</p>
         ) : null}
+
+        <MicInputWaveform
+          deviceId={micDeviceId}
+          active={showMicMonitor}
+          captureStream={captureStream}
+          recording={recording}
+        />
 
         <div className="nilo-anote-modal__rec">
           {recording ? (
@@ -381,6 +396,7 @@ export function AudioNoteQuickModal({
         {savedClip && playUrl ? (
           <div className="nilo-anote-modal__review">
             <span className="nilo-anote-modal__field-label">Reproducción</span>
+            <StaticAudioWaveform url={playUrl} />
             <audio controls className="nilo-anote-modal__player" src={playUrl} preload="metadata">
               Tu navegador no puede reproducir este audio.
             </audio>

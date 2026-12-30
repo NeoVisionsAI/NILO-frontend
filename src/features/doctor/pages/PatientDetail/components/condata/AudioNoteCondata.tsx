@@ -16,8 +16,12 @@ import {
 } from '@/lib/media-devices'
 import { useClinicalPatientResolution } from './useClinicalPatientResolution'
 import { useMonitoringSessions } from './useMonitoringSessions'
+import { MicInputWaveform } from '@/components/audio/MicInputWaveform'
+import { StaticAudioWaveform } from '@/components/audio/StaticAudioWaveform'
 import { VoiceNoteTranscriptBlock } from '../VoiceNoteTranscriptBlock'
 import '../VoiceNoteTranscriptBlock.css'
+import '@/components/audio/MicInputWaveform.css'
+import '@/components/audio/StaticAudioWaveform.css'
 import {
   normalizeTranscriptionStatus,
   transcriptionStatusLabel,
@@ -71,6 +75,7 @@ export function AudioNoteCondata({
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([])
   const [micDeviceId, setMicDeviceId] = useState('')
   const [micsLoading, setMicsLoading] = useState(false)
+  const [captureStream, setCaptureStream] = useState<MediaStream | null>(null)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
@@ -199,6 +204,7 @@ export function AudioNoteCondata({
       }
       mediaRecorderRef.current = recorder
       mediaStreamRef.current = stream
+      setCaptureStream(stream)
       startedAtRef.current = new Date()
       recorder.start()
       setRecording(true)
@@ -229,6 +235,7 @@ export function AudioNoteCondata({
         () => {
           mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
           mediaStreamRef.current = null
+          setCaptureStream(null)
           resolve()
         },
         { once: true },
@@ -364,7 +371,7 @@ export function AudioNoteCondata({
           Para ingestar audio la sesión debe estar <strong>activa</strong>. Inicia una nueva sesión si hace falta.
         </p>
       )}
-      {micDevices.length > 1 && (
+      {micDevices.length > 0 ? (
         <label className="nilo-cmodule__textarea-label">
           <span>Micrófono</span>
           <select
@@ -380,7 +387,13 @@ export function AudioNoteCondata({
             ))}
           </select>
         </label>
-      )}
+      ) : null}
+      <MicInputWaveform
+        deviceId={micDeviceId}
+        active={sessionActive && !uploading}
+        captureStream={captureStream}
+        recording={recording}
+      />
       <div className="nilo-cmodule__recorder">
         {recording ? (
           <button type="button" className="nilo-cmodule__action-btn nilo-cmodule__action-btn--danger" onClick={stopAndUpload} disabled={uploading}>
@@ -411,9 +424,12 @@ export function AudioNoteCondata({
         <span className="nilo-cmodule__badge">{selectedClip.status}</span>
       </div>
       {playUrl ? (
-        <audio controls className="nilo-cmodule__audio-player" src={playUrl}>
-          Tu navegador no puede reproducir este audio.
-        </audio>
+        <>
+          <StaticAudioWaveform url={playUrl} />
+          <audio controls className="nilo-cmodule__audio-player" src={playUrl}>
+            Tu navegador no puede reproducir este audio.
+          </audio>
+        </>
       ) : (
         <p className="nilo-cmodule__hint">Preparando reproducción…</p>
       )}

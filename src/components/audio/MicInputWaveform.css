@@ -1,0 +1,31 @@
+.nilo-mic-wave {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nilo-mic-wave__label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  line-height: 1.35;
+}
+
+.nilo-mic-wave--rec .nilo-mic-wave__label {
+  color: #b91c1c;
+}
+
+.nilo-mic-wave__canvas {
+  width: 100%;
+  height: 72px;
+  border-radius: 12px;
+  background: var(--m3-surface-container);
+  border: 1px solid var(--m3-outline-variant);
+  display: block;
+}
+
+.nilo-mic-wave--rec .nilo-mic-wave__canvas {
+  border-color: color-mix(in srgb, #dc2626 35%, var(--m3-outline-variant));
+  box-shadow: 0 0 0 1px color-mix(in srgb, #dc2626 12%, transparent);
+}

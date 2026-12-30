@@ -1,0 +1,12 @@
+.nilo-static-wave__canvas {
+  width: 100%;
+  height: 64px;
+  border-radius: 12px;
+  background: var(--m3-surface-container);
+  border: 1px solid var(--m3-outline-variant);
+  display: block;
+}
+
+.nilo-static-wave__canvas.nilo-static-wave--pending {
+  opacity: 0.85;
+}
