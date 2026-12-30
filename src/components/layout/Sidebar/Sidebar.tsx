@@ -7,6 +7,8 @@ interface SidebarProps {
   items: NavItem[]
   /** Texto que identifica el área (p. ej. "Panel médico"). */
   sectionLabel?: string
+  /** Ruta al pulsar el logotipo NILO (p. ej. resumen del rol). */
+  brandHomeTo?: string
   open?: boolean
   onClose?: () => void
 }
@@ -16,7 +18,7 @@ interface SidebarProps {
  * Cada rol le pasa su propia lista de `items`, de modo que el mismo componente
  * sirve para admin, médico, enfermería y paciente.
  */
-export function Sidebar({ items, sectionLabel, open = false, onClose }: SidebarProps) {
+export function Sidebar({ items, sectionLabel, brandHomeTo, open = false, onClose }: SidebarProps) {
   return (
     <>
       <div
@@ -25,7 +27,7 @@ export function Sidebar({ items, sectionLabel, open = false, onClose }: SidebarP
       />
       <aside className={open ? 'nilo-sidebar nilo-sidebar--open' : 'nilo-sidebar'}>
         <div className="nilo-sidebar__brand">
-          <Brand />
+          <Brand homeTo={brandHomeTo} />
         </div>
 
         {sectionLabel && <p className="nilo-sidebar__section">{sectionLabel}</p>}

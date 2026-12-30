@@ -7,16 +7,11 @@ import {
   revokeClinicalAudioPlaybackUrl,
 } from '@/lib/fetch-clinical-audio-url'
 import {
-  normalizeTranscriptionStatus,
-  requestVoiceTranscription,
-} from '@/lib/voice-note-transcription'
-import {
   deviceLabel,
   ensureMediaPermission,
   listMediaInputDevices,
 } from '@/lib/media-devices'
 import { audioRecordingService } from '@/services/audio-recording.service'
-import { ApiError } from '@/services/api'
 import type { AudioRecording, MonitoringSession } from '@/types/monitoring-session'
 import { formatExploreSessionLabel } from '../tabs/explore/ExploreSessionPicker'
 import { useClinicalPatientResolution } from './condata/useClinicalPatientResolution'
@@ -65,7 +60,6 @@ export function AudioNoteQuickModal({
   const [recording, setRecording] = useState(false)
   const [recordingElapsedSec, setRecordingElapsedSec] = useState(0)
   const [uploading, setUploading] = useState(false)
-  const [transcribing, setTranscribing] = useState(false)
   const [savedClip, setSavedClip] = useState<AudioRecording | null>(null)
   const [playUrl, setPlayUrl] = useState<string | null>(null)
 
@@ -76,7 +70,7 @@ export function AudioNoteQuickModal({
 
   const sessionId = session?.id ?? sessionIdFallback ?? null
   const sessionActive = monitoringActive && session?.status === 'active'
-  const busy = recording || uploading || transcribing
+  const busy = recording || uploading
 
   const sessionLabel = session
     ? formatExploreSessionLabel(session)
@@ -103,7 +97,6 @@ export function AudioNoteQuickModal({
       return null
     })
     setUploading(false)
-    setTranscribing(false)
   }
 
   useEffect(() => {
@@ -257,23 +250,6 @@ export function AudioNoteQuickModal({
       if (url) setPlayUrl(url)
       else toast.error('Nota subida, pero no se pudo cargar la reproducción.')
       toast.success('Nota de audio guardada.')
-
-      if (normalizeTranscriptionStatus(created.transcription_status) !== 'done') {
-        setTranscribing(true)
-        try {
-          const updated = await requestVoiceTranscription(created.id)
-          setSavedClip(updated)
-        } catch (err) {
-          const detail = err instanceof ApiError && err.message ? err.message : null
-          toast.error(
-            detail && detail !== 'No se pudo conectar con el servidor.'
-              ? `Transcripción: ${detail}`
-              : 'No se pudo transcribir automáticamente. Usa «Generar transcripción» o escríbela abajo.',
-          )
-        } finally {
-          setTranscribing(false)
-        }
-      }
     } catch {
       toast.error('Error al subir la nota de audio.')
     } finally {
@@ -375,7 +351,7 @@ export function AudioNoteQuickModal({
               type="button"
               className="nilo-anote-modal__rec-btn"
               onClick={() => void startRecording()}
-              disabled={!canRecord || uploading || transcribing}
+              disabled={!canRecord || uploading}
             >
               <MaterialIcon name="mic" size={22} />
               Iniciar grabación
@@ -405,7 +381,7 @@ export function AudioNoteQuickModal({
           <VoiceNoteTranscriptBlock
             clip={savedClip}
             editable
-            busy={transcribing}
+            autoStartTranscription
             onClipChange={setSavedClip}
           />
         ) : null}

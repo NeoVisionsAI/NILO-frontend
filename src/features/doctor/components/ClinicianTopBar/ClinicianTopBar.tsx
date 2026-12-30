@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { niloLogoUrl } from '@/assets/brand/logo'
 import { Avatar } from '@/components/ui/Avatar'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
@@ -199,10 +199,10 @@ export function ClinicianTopBar({
             <MaterialIcon name="menu" size={22} />
           </button>
         )}
-        <h1 className="nilo-ctopbar__brand">
+        <Link to={ROOT_PATHS.doctor} className="nilo-ctopbar__brand" aria-label="Ir al resumen">
           <img src={niloLogoUrl} alt="" className="nilo-ctopbar__brand-logo" width={28} height={28} aria-hidden />
           <span>NILO</span>
-        </h1>
+        </Link>
       </div>
 
       <div className="nilo-ctopbar__right">

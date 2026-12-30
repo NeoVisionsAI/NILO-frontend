@@ -13,6 +13,8 @@ interface DashboardLayoutProps {
   sectionLabel: string
   /** Título mostrado en la cabecera. */
   headerTitle?: string
+  /** Destino al pulsar NILO en la barra lateral. */
+  brandHomeTo?: string
 }
 
 /**
@@ -23,7 +25,7 @@ interface DashboardLayoutProps {
  * por lo que la misma carcasa se reutiliza en las 4 áreas de usuario.
  * El <Outlet /> renderiza la vista de la ruta hija activa.
  */
-export function DashboardLayout({ navItems, sectionLabel, headerTitle }: DashboardLayoutProps) {
+export function DashboardLayout({ navItems, sectionLabel, headerTitle, brandHomeTo }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
@@ -31,6 +33,7 @@ export function DashboardLayout({ navItems, sectionLabel, headerTitle }: Dashboa
       <Sidebar
         items={navItems}
         sectionLabel={sectionLabel}
+        brandHomeTo={brandHomeTo}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />

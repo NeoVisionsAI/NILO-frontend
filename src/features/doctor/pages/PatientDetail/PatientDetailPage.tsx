@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { NodeHealthCheckResponse } from '@/types/monitoring-lifecycle'
 import { useNavigate, useParams } from 'react-router-dom'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -27,6 +28,8 @@ import type { PatientQuickAction } from './patient-quick-actions'
 import type { PainEpisode } from './pain-episode/types'
 import { LiveTab } from './tabs/LiveTab'
 import { canonicalSessionId } from '@/lib/session-id'
+import { formatNodeHealthMessage } from '@/lib/node-health-message'
+import { nodeHealthService } from '@/services/node-health.service'
 import { patientMonitoringService } from '@/services/patient-monitoring.service'
 import type { MonitoringSession } from '@/types/monitoring-session'
 import {
@@ -94,8 +97,13 @@ export function PatientDetailPage() {
   const [showIngestionDev, setShowIngestionDev] = useState(() => isIngestionDevPanelVisible())
   const [textNoteModalOpen, setTextNoteModalOpen] = useState(false)
   const [audioNoteModalOpen, setAudioNoteModalOpen] = useState(false)
+  const [exploreHeaderChrome, setExploreHeaderChrome] = useState<ReactNode>(null)
 
   const activeSection = findPatientSection(recordSections, activeSectionId) ?? recordSections[0]
+
+  useEffect(() => {
+    if (condataMode !== 'explore') setExploreHeaderChrome(null)
+  }, [condataMode])
 
   useEffect(() => {
     if (!patient?.patient_profile?.monitoring_active) {
@@ -277,9 +285,7 @@ export function PatientDetailPage() {
     setSelectedEpisodeId(null)
   }
 
-  async function handleNodeChange(e: ChangeEvent<HTMLSelectElement>) {
-    const value = e.target.value
-    const newNodeId = value || null
+  async function handleNodeSelect(newNodeId: string | null) {
     const current = p.patient_profile?.node_id ?? null
     if (newNodeId === current) return
 
@@ -295,9 +301,29 @@ export function PatientDetailPage() {
 
   async function handleMonitoringToggle() {
     if (!p.patient_profile || togglingMonitor) return
+    const nodeId = p.patient_profile.node_id
+    const next = !monitoring
+    if (!nodeId) {
+      toast.error('Asigna un nodo NILO al paciente antes de monitorizar.')
+      return
+    }
+    if (next && !monitoring) {
+      setTogglingMonitor(true)
+      try {
+        const health = await nodeHealthService.healthCheck(nodeId)
+        if (!health.ready_for_monitoring) {
+          toast.error(formatNodeHealthMessage(health))
+          return
+        }
+      } catch {
+        toast.error('No se pudo comprobar el nodo. Revisa la conexión MQTT o el dispositivo.')
+        return
+      } finally {
+        setTogglingMonitor(false)
+      }
+    }
     setTogglingMonitor(true)
     try {
-      const next = !monitoring
       const { patient: updatedPatient, session } = await setPatientMonitoring(
         p,
         next,
@@ -319,10 +345,19 @@ export function PatientDetailPage() {
         setActiveMonitoringSession(null)
       }
     } catch (err) {
-      if (err && typeof err === 'object' && 'code' in err && err.code === 'NO_CLINICAL_PATIENT') {
-        toast.error('No hay registro clínico vinculado. No se puede abrir una sesión.')
+      if (err && typeof err === 'object' && 'code' in err) {
+        if (err.code === 'NO_CLINICAL_PATIENT') {
+          toast.error('No hay registro clínico vinculado. No se puede abrir una sesión.')
+        } else if (err.code === 'NO_NODE_ASSIGNED') {
+          toast.error('Asigna un nodo NILO al paciente antes de monitorizar.')
+        } else if (err.code === 'NODE_NOT_READY' && 'health' in err && err.health) {
+          toast.error(formatNodeHealthMessage(err.health as NodeHealthCheckResponse))
+        } else if (err.code === 'MQTT_UNAVAILABLE') {
+          toast.error('Servicio MQTT no disponible. No se puede activar la monitorización.')
+        } else if (err.code === 'MONITORING_START_FAILED' && err instanceof Error) {
+          toast.error(err.message)
+        }
       }
-      /* otros errores: toast del cliente API */
     } finally {
       setTogglingMonitor(false)
     }
@@ -348,6 +383,7 @@ export function PatientDetailPage() {
           userPatientId={p.id}
           nodeId={p.patient_profile?.node_id}
           preferredSessionId={ingestionSessionId}
+          onCondataHeaderChrome={setExploreHeaderChrome}
         />
       )
     }
@@ -365,6 +401,7 @@ export function PatientDetailPage() {
           userPatientId={p.id}
           nodeId={p.patient_profile?.node_id}
           preferredSessionId={ingestionSessionId}
+          onCondataHeaderChrome={setExploreHeaderChrome}
         />
       )
     }
@@ -478,6 +515,9 @@ export function PatientDetailPage() {
   }
 
   function condataHeaderAction(): ReactNode {
+    if (condataMode === 'explore' && exploreHeaderChrome) {
+      return exploreHeaderChrome
+    }
     if (
       condataMode === 'section' &&
       sectionViewMode === 'browse' &&
@@ -532,7 +572,7 @@ export function PatientDetailPage() {
         assignedNodeId={assignedNodeId}
         nodes={nodes}
         assigningNode={assigningNode}
-        onNodeChange={handleNodeChange}
+        onNodeSelect={handleNodeSelect}
         devToolsSlot={
           ingestionDevPanelBuildEnabled() ? (
             <button

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { toast } from '@/lib/toast'
@@ -60,9 +60,16 @@ interface SessionExploreTabProps {
   userPatientId: string
   nodeId?: string | null
   preferredSessionId?: string | null
+  /** Controles compactos (filtro temporal) en cabecera «Explorar datos». */
+  onCondataHeaderChrome?: (node: ReactNode) => void
 }
 
-export function SessionExploreTab({ userPatientId, nodeId, preferredSessionId }: SessionExploreTabProps) {
+export function SessionExploreTab({
+  userPatientId,
+  nodeId,
+  preferredSessionId,
+  onCondataHeaderChrome,
+}: SessionExploreTabProps) {
   const { clinicalPatient, loading: resolving } = useClinicalPatientResolution(userPatientId)
   const [sessions, setSessions] = useState<MonitoringSession[]>([])
   const [sessionsLoading, setSessionsLoading] = useState(false)
@@ -160,6 +167,36 @@ export function SessionExploreTab({ userPatientId, nodeId, preferredSessionId }:
     },
     [fromMs, timeFilterOn, toMs],
   )
+
+  useEffect(() => {
+    if (!onCondataHeaderChrome) return undefined
+    const showBar = exploreSection !== 'summary' && Boolean(selectedSession)
+    if (!showBar || !selectedSession) {
+      onCondataHeaderChrome(null)
+      return () => onCondataHeaderChrome(null)
+    }
+    onCondataHeaderChrome(
+      <SessionTimeRangeBar
+        layout="header"
+        session={selectedSession}
+        enabled={timeFilterOn}
+        onEnabledChange={setTimeFilterOn}
+        rangePct={timeRangePct}
+        onRangePctChange={setTimeRangePct}
+        fromMs={fromMs}
+        toMs={toMs}
+      />,
+    )
+    return () => onCondataHeaderChrome(null)
+  }, [
+    exploreSection,
+    fromMs,
+    onCondataHeaderChrome,
+    selectedSession,
+    timeFilterOn,
+    timeRangePct,
+    toMs,
+  ])
 
   useEffect(() => {
     if (!selectedSessionId) {
@@ -377,6 +414,7 @@ export function SessionExploreTab({ userPatientId, nodeId, preferredSessionId }:
 
           {showSessionTimeBar && selectedSession && (
             <SessionTimeRangeBar
+              layout="body"
               session={selectedSession}
               enabled={timeFilterOn}
               onEnabledChange={setTimeFilterOn}

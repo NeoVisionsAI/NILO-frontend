@@ -111,10 +111,10 @@ export function ClinicalDataProvider({ children }: { children: ReactNode }) {
     async (patient: PatientUser, enable: boolean, activeSessionId?: string | null) => {
       const profileInput = patientProfileToInput(patient.patient_profile)
       if (enable) {
-        const { user, session } = await patientMonitoringService.start(patient, profileInput)
-        setPatients((prev) => prev.map((p) => (p.id === user.id ? user : p)))
+        const result = await patientMonitoringService.start(patient, profileInput)
+        setPatients((prev) => prev.map((p) => (p.id === result.user.id ? result.user : p)))
         await refreshMonitoringActive()
-        return { patient: user, session }
+        return { patient: result.user, session: result.session, lifecycle: result }
       }
       const user = await patientMonitoringService.stop(patient, profileInput, { activeSessionId })
       setPatients((prev) => prev.map((p) => (p.id === user.id ? user : p)))

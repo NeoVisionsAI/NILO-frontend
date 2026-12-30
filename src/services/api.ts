@@ -46,6 +46,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public detail?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -97,16 +98,28 @@ interface RequestOptions extends RequestInit {
   timeoutMs?: number
 }
 
-async function parseError(res: Response): Promise<string> {
+async function parseError(res: Response): Promise<{ message: string; detail?: unknown }> {
   try {
     const data = await res.json()
-    if (typeof data?.detail === 'string') return data.detail
-    if (Array.isArray(data?.detail) && data.detail[0]?.msg) return data.detail[0].msg
-    if (typeof data?.message === 'string') return data.message
+    if (typeof data?.detail === 'string') return { message: data.detail, detail: data.detail }
+    if (data?.detail && typeof data.detail === 'object' && !Array.isArray(data.detail)) {
+      const block = data.detail as Record<string, unknown>
+      const msg =
+        typeof block.message === 'string'
+          ? block.message
+          : typeof block.code === 'string'
+            ? block.code
+            : 'Error del servidor'
+      return { message: msg, detail: data.detail }
+    }
+    if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+      return { message: data.detail[0].msg, detail: data.detail }
+    }
+    if (typeof data?.message === 'string') return { message: data.message, detail: data }
   } catch {
     /* respuesta sin JSON */
   }
-  return res.statusText || 'Error de red'
+  return { message: res.statusText || 'Error de red' }
 }
 
 async function request<T>(path: string, options: RequestOptions = {}, isRetry = false): Promise<T> {
@@ -145,9 +158,9 @@ async function request<T>(path: string, options: RequestOptions = {}, isRetry = 
   }
 
   if (!res.ok) {
-    const message = await parseError(res)
+    const { message, detail } = await parseError(res)
     if (!silent) toast.error(message)
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, message, detail)
   }
 
   if (res.status === 204) return undefined as T
@@ -178,9 +191,9 @@ async function requestBlob(path: string, options: RequestOptions = {}, isRetry =
   }
 
   if (!res.ok) {
-    const message = await parseError(res)
+    const { message, detail } = await parseError(res)
     if (!silent) toast.error(message)
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, message, detail)
   }
 
   return res.blob()

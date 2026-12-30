@@ -10,6 +10,10 @@ import {
   fetchClinicalAudioPlaybackUrl,
   revokeClinicalAudioPlaybackUrl,
 } from '@/lib/fetch-clinical-audio-url'
+import {
+  normalizeTranscriptionStatus,
+  transcriptionStatusLabel,
+} from '@/lib/voice-note-transcription'
 import type { AudioRecording } from '@/types/monitoring-session'
 import { ExploreDeleteButton } from './ExploreDeleteButton'
 import { VoiceNoteTranscriptBlock } from '../../components/VoiceNoteTranscriptBlock'
@@ -245,6 +249,9 @@ function AudioClipRow({
     )
   }
 
+  const transcriptionStatus =
+    variant === 'voice' ? normalizeTranscriptionStatus(clip.transcription_status) : null
+
   return (
     <article className={`nilo-audio-clip${onDelete ? ' nilo-audio-clip--with-del' : ''}`}>
       <div className="nilo-audio-clip__leading">
@@ -263,8 +270,18 @@ function AudioClipRow({
       <div className="nilo-audio-clip__body">
         <div className="nilo-audio-clip__head">
           <time dateTime={clip.start_ts}>{formatClipTime(clip.start_ts)}</time>
-          <span>
-            {clip.duration_seconds != null ? `${Math.round(clip.duration_seconds)} s` : clip.status}
+          <span className="nilo-audio-clip__head-meta">
+            {transcriptionStatus === 'failed' ? (
+              <span className="nilo-audio-clip__tx-badge nilo-audio-clip__tx-badge--fail">
+                {transcriptionStatusLabel('failed')}
+              </span>
+            ) : null}
+            {transcriptionStatus === 'pending' ? (
+              <span className="nilo-audio-clip__tx-badge">{transcriptionStatusLabel('pending')}</span>
+            ) : null}
+            <span>
+              {clip.duration_seconds != null ? `${Math.round(clip.duration_seconds)} s` : clip.status}
+            </span>
           </span>
         </div>
         <AudioWaveformCanvas

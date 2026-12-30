@@ -20,7 +20,6 @@ import { VoiceNoteTranscriptBlock } from '../VoiceNoteTranscriptBlock'
 import '../VoiceNoteTranscriptBlock.css'
 import {
   normalizeTranscriptionStatus,
-  requestVoiceTranscription,
   transcriptionStatusLabel,
 } from '@/lib/voice-note-transcription'
 
@@ -68,7 +67,7 @@ export function AudioNoteCondata({
   const [recording, setRecording] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [playUrl, setPlayUrl] = useState<string | null>(null)
-  const [transcribingAudioId, setTranscribingAudioId] = useState<string | null>(null)
+  const [autoTranscribeClipId, setAutoTranscribeClipId] = useState<string | null>(null)
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([])
   const [micDeviceId, setMicDeviceId] = useState('')
   const [micsLoading, setMicsLoading] = useState(false)
@@ -212,18 +211,6 @@ export function AudioNoteCondata({
     setClips((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
   }
 
-  async function transcribeAfterUpload(audioId: string) {
-    setTranscribingAudioId(audioId)
-    try {
-      const updated = await requestVoiceTranscription(audioId)
-      patchClip(updated)
-    } catch {
-      toast.error('No se pudo transcribir la nota recién subida.')
-    } finally {
-      setTranscribingAudioId(null)
-    }
-  }
-
   async function stopAndUpload() {
     const recorder = mediaRecorderRef.current
     const startedAt = startedAtRef.current
@@ -275,7 +262,7 @@ export function AudioNoteCondata({
       toast.success('Nota de audio subida.')
       onViewChange('detail', created.id)
       if (normalizeTranscriptionStatus(created.transcription_status) !== 'done') {
-        void transcribeAfterUpload(created.id)
+        setAutoTranscribeClipId(created.id)
       }
     } catch {
       toast.error('Error al subir la nota de audio.')
@@ -355,12 +342,12 @@ export function AudioNoteCondata({
             <strong>{recordingLabel(clip)}</strong>
             <span>
               {clip.status}
-              {transcribingAudioId === clip.id || normalizeTranscriptionStatus(clip.transcription_status) === 'pending'
+              {normalizeTranscriptionStatus(clip.transcription_status) === 'pending'
                 ? ` · ${transcriptionStatusLabel('pending')}`
-                : clip.transcription
-                  ? ` · ${clip.transcription.slice(0, 80)}${clip.transcription.length > 80 ? '…' : ''}`
-                  : normalizeTranscriptionStatus(clip.transcription_status) === 'failed'
-                    ? ' · Transcripción fallida'
+                : normalizeTranscriptionStatus(clip.transcription_status) === 'failed'
+                  ? ` · ${transcriptionStatusLabel('failed')}`
+                  : clip.transcription
+                    ? ` · ${clip.transcription.slice(0, 80)}${clip.transcription.length > 80 ? '…' : ''}`
                     : ''}
             </span>
           </span>
@@ -433,7 +420,7 @@ export function AudioNoteCondata({
       <VoiceNoteTranscriptBlock
         clip={selectedClip}
         editable
-        busy={transcribingAudioId === selectedClip.id}
+        autoStartTranscription={autoTranscribeClipId === selectedClip.id}
         onClipChange={patchClip}
       />
     </>

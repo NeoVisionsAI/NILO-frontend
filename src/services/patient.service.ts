@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { MonitoringSession } from '@/types/monitoring-session'
+import type { MonitoringLifecycleResponse } from '@/types/monitoring-lifecycle'
 import type { MonitoringActivePatient, PatientUser, PatientUserCreate, PatientUserUpdate } from '@/types'
 
 export interface ListPatientUsersParams {
@@ -48,10 +48,12 @@ export const patientService = {
   },
 
   /** Lifecycle monitorización — una sola sesión Mongo (POST /sessions manual prohibido en UI). */
-  monitoringStart(userId: string): Promise<{ user: PatientUser; session: MonitoringSession }> {
-    return api.post<{ user: PatientUser; session: MonitoringSession }>(
-      `/users/${userId}/monitoring/start`,
+  monitoringStart(userId: string, verifyNode = true): Promise<MonitoringLifecycleResponse> {
+    const q = new URLSearchParams({ verify_node: verifyNode ? 'true' : 'false' })
+    return api.post<MonitoringLifecycleResponse>(
+      `/users/${userId}/monitoring/start?${q.toString()}`,
       {},
+      { silent: true },
     )
   },
 

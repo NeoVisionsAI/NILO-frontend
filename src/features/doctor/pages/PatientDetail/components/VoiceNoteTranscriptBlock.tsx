@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { toast } from '@/lib/toast'
 import {
+  followVoiceTranscriptionAfterUpload,
   normalizeTranscriptionStatus,
-  pollTranscriptionUntilSettled,
-  requestVoiceTranscription,
+  retryVoiceTranscription,
+  TRANSCRIPTION_FAILED_USER_MESSAGE,
+  TRANSCRIPTION_TIMEOUT_USER_MESSAGE,
   transcriptionStatusLabel,
+  VoiceTranscriptionError,
+  waitForVoiceTranscription,
 } from '@/lib/voice-note-transcription'
 import { audioRecordingService } from '@/services/audio-recording.service'
 import { ApiError } from '@/services/api'
@@ -16,8 +20,8 @@ interface VoiceNoteTranscriptBlockProps {
   clip: AudioRecording
   /** Permite editar y PATCH manual (módulo nota de audio). */
   editable?: boolean
-  /** Spinner local además de transcription_status pending. */
-  busy?: boolean
+  /** Tras upload sin AUTO_TRANSCRIBE: dispara POST async una vez si status `none`. */
+  autoStartTranscription?: boolean
   onClipChange?: (clip: AudioRecording) => void
   /** Texto multilínea en explorar; una línea en listados compactos. */
   compact?: boolean
@@ -26,22 +30,30 @@ interface VoiceNoteTranscriptBlockProps {
 export function VoiceNoteTranscriptBlock({
   clip,
   editable = false,
-  busy = false,
+  autoStartTranscription = false,
   onClipChange,
   compact = false,
 }: VoiceNoteTranscriptBlockProps) {
   const [localBusy, setLocalBusy] = useState(false)
+  const [pollTimedOut, setPollTimedOut] = useState(false)
   const [draft, setDraft] = useState(clip.transcription ?? '')
   const [saving, setSaving] = useState(false)
+  const pollGenRef = useRef(0)
 
   useEffect(() => {
     setDraft(clip.transcription ?? '')
   }, [clip.id, clip.transcription])
 
   const status = normalizeTranscriptionStatus(clip.transcription_status)
-  const pending = busy || localBusy || status === 'pending'
   const hasText = Boolean(clip.transcription?.trim())
-  const showGenerate = !pending && (status === 'none' || status === 'failed' || (!hasText && status !== 'done'))
+  const showTimeout = pollTimedOut
+  const showFailed = status === 'failed' && !showTimeout
+  const pending =
+    !showTimeout && !showFailed && (localBusy || status === 'pending')
+  const showGenerate =
+    !pending &&
+    !showTimeout &&
+    (status === 'none' || showFailed || (!hasText && status !== 'done'))
 
   const mergeClip = useCallback(
     (next: AudioRecording) => {
@@ -51,33 +63,96 @@ export function VoiceNoteTranscriptBlock({
     [onClipChange],
   )
 
+  const runTranscribeRef = useRef<(force?: boolean) => Promise<void>>(async () => {})
+
+  useEffect(() => {
+    if (!onClipChange) return undefined
+    if (status !== 'pending') return undefined
+    if (pollTimedOut) return undefined
+
+    const generation = pollGenRef.current + 1
+    pollGenRef.current = generation
+    const ac = new AbortController()
+
+    void (async () => {
+      setLocalBusy(true)
+      try {
+        const updated = await waitForVoiceTranscription(clip.id, {
+          onTick: mergeClip,
+          signal: ac.signal,
+        })
+        if (pollGenRef.current === generation) mergeClip(updated)
+      } catch (err) {
+        if (pollGenRef.current !== generation || ac.signal.aborted) return
+        if (err instanceof VoiceTranscriptionError) {
+          if (err.clip) mergeClip(err.clip)
+          if (err.code === 'TRANSCRIPTION_TIMEOUT') setPollTimedOut(true)
+        }
+      } finally {
+        if (pollGenRef.current === generation) setLocalBusy(false)
+      }
+    })()
+
+    return () => {
+      ac.abort()
+    }
+  }, [clip.id, mergeClip, onClipChange, pollTimedOut, status])
+
+  useEffect(() => {
+    if (!autoStartTranscription || !onClipChange) return
+    if (status !== 'none') return
+    void runTranscribeRef.current(false)
+  }, [autoStartTranscription, clip.id, onClipChange, status])
+
   async function runTranscribe(force = false) {
+    pollGenRef.current += 1
+    setPollTimedOut(false)
     setLocalBusy(true)
     try {
-      let updated = await requestVoiceTranscription(clip.id, force ? { force: true } : undefined)
-      mergeClip(updated)
-      if (normalizeTranscriptionStatus(updated.transcription_status) === 'pending') {
-        updated = await pollTranscriptionUntilSettled(clip.id, { onTick: mergeClip })
-        mergeClip(updated)
+      const opts = { onTick: mergeClip }
+      let updated: AudioRecording
+      if (force) {
+        updated = await retryVoiceTranscription(clip.id, opts)
+      } else if (status === 'none') {
+        updated = await followVoiceTranscriptionAfterUpload(clip.id, opts)
+      } else if (status === 'pending') {
+        updated = await waitForVoiceTranscription(clip.id, opts)
+      } else {
+        updated = await followVoiceTranscriptionAfterUpload(clip.id, opts)
       }
-      if (normalizeTranscriptionStatus(updated.transcription_status) === 'done') {
+      mergeClip(updated)
+      const nextStatus = normalizeTranscriptionStatus(updated.transcription_status)
+      if (nextStatus === 'done') {
         toast.success('Transcripción lista.')
-      } else if (normalizeTranscriptionStatus(updated.transcription_status) === 'failed') {
-        toast.error('No se pudo transcribir la nota de voz.')
       }
     } catch (err) {
-      const detail = err instanceof ApiError && err.message ? err.message : null
-      toast.error(detail ? `Transcripción: ${detail}` : 'Error al solicitar la transcripción.')
-      try {
-        const fresh = await audioRecordingService.get(clip.id)
-        mergeClip(fresh)
-      } catch {
-        /* estado desconocido */
+      if (err instanceof VoiceTranscriptionError) {
+        if (err.clip) mergeClip(err.clip)
+        if (err.code === 'TRANSCRIPTION_TIMEOUT') {
+          setPollTimedOut(true)
+        } else if (err.code === 'TRANSCRIPTION_FAILED') {
+          /* mensaje en UI */
+        } else {
+          toast.error(err.message)
+        }
+      } else if (err instanceof ApiError) {
+        const msg =
+          err.status === 503 ? TRANSCRIPTION_FAILED_USER_MESSAGE : err.message
+        toast.error(msg || 'Error al solicitar la transcripción.')
+        try {
+          mergeClip(await audioRecordingService.get(clip.id))
+        } catch {
+          /* estado desconocido */
+        }
+      } else {
+        toast.error('Error al solicitar la transcripción.')
       }
     } finally {
       setLocalBusy(false)
     }
   }
+
+  runTranscribeRef.current = runTranscribe
 
   async function saveManual() {
     const text = draft.trim()
@@ -97,6 +172,8 @@ export function VoiceNoteTranscriptBlock({
     }
   }
 
+  const retryLabel = 'Reintentar'
+
   if (compact && !editable) {
     if (pending) {
       return (
@@ -106,6 +183,18 @@ export function VoiceNoteTranscriptBlock({
         </p>
       )
     }
+    if (showTimeout) {
+      return (
+        <div className="nilo-vtrans nilo-vtrans--compact nilo-vtrans--row">
+          <span className="nilo-vtrans--warn">{TRANSCRIPTION_TIMEOUT_USER_MESSAGE}</span>
+          {onClipChange ? (
+            <button type="button" className="nilo-vtrans__link" onClick={() => void runTranscribe(true)}>
+              {retryLabel}
+            </button>
+          ) : null}
+        </div>
+      )
+    }
     if (hasText) {
       return (
         <p className="nilo-vtrans nilo-vtrans--compact" title={clip.transcription ?? undefined}>
@@ -113,13 +202,13 @@ export function VoiceNoteTranscriptBlock({
         </p>
       )
     }
-    if (status === 'failed') {
+    if (showFailed) {
       return (
         <div className="nilo-vtrans nilo-vtrans--compact nilo-vtrans--row">
-          <span className="nilo-vtrans--fail">Transcripción fallida</span>
+          <span className="nilo-vtrans--fail">{TRANSCRIPTION_FAILED_USER_MESSAGE}</span>
           {onClipChange ? (
             <button type="button" className="nilo-vtrans__link" onClick={() => void runTranscribe(true)}>
-              Reintentar
+              {retryLabel}
             </button>
           ) : null}
         </div>
@@ -140,16 +229,28 @@ export function VoiceNoteTranscriptBlock({
       <div className="nilo-vtrans__head">
         <span className="nilo-vtrans__label">Transcripción</span>
         <span
-          className={`nilo-vtrans__badge nilo-vtrans__badge--${status === 'failed' ? 'fail' : status === 'done' ? 'ok' : 'muted'}`}
+          className={`nilo-vtrans__badge nilo-vtrans__badge--${
+            showFailed || showTimeout ? 'fail' : status === 'done' ? 'ok' : 'muted'
+          }`}
         >
-          {transcriptionStatusLabel(pending ? 'pending' : status)}
+          {showTimeout
+            ? 'Tiempo agotado'
+            : transcriptionStatusLabel(pending ? 'pending' : status)}
         </span>
       </div>
 
       {pending ? (
         <p className="nilo-vtrans__pending" aria-live="polite">
           <MaterialIcon name="progress_activity" size={20} className="nilo-vtrans__spin" />
-          Generando transcripción (puede tardar hasta un minuto)…
+          Transcribiendo…
+        </p>
+      ) : showTimeout ? (
+        <p className="nilo-vtrans__error" role="alert">
+          {TRANSCRIPTION_TIMEOUT_USER_MESSAGE}
+        </p>
+      ) : showFailed ? (
+        <p className="nilo-vtrans__error" role="alert">
+          {TRANSCRIPTION_FAILED_USER_MESSAGE}
         </p>
       ) : editable ? (
         <label className="nilo-vtrans__field">
@@ -172,15 +273,15 @@ export function VoiceNoteTranscriptBlock({
       )}
 
       <div className="nilo-vtrans__actions">
-        {showGenerate && onClipChange ? (
+        {(showGenerate || showTimeout || showFailed) && onClipChange ? (
           <button
             type="button"
             className="nilo-vtrans__btn"
             disabled={pending || saving}
-            onClick={() => void runTranscribe(status === 'failed')}
+            onClick={() => void runTranscribe(showFailed || showTimeout)}
           >
             <MaterialIcon name="transcribe" size={18} />
-            {status === 'failed' ? 'Reintentar transcripción' : 'Generar transcripción'}
+            {showFailed || showTimeout ? 'Reintentar transcripción' : 'Generar transcripción'}
           </button>
         ) : null}
         {editable && !pending ? (

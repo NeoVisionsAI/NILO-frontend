@@ -41,15 +41,18 @@ export const audioRecordingService = {
 
   transcribe(
     audioId: string,
-    opts?: { force?: boolean; language?: string },
+    opts?: { force?: boolean; language?: string; runAsync?: boolean },
   ): Promise<AudioRecording> {
-    const body = new URLSearchParams()
-    if (opts?.force) body.set('force', 'true')
-    if (opts?.language) body.set('language', opts.language)
+    const q = new URLSearchParams()
+    if (opts?.runAsync !== false) q.set('run_async', 'true')
+    if (opts?.force) q.set('force', 'true')
+    if (opts?.language) q.set('language', opts.language)
+    const qs = q.toString()
+    const timeoutMs = opts?.runAsync === false ? AUDIO_TRANSCRIBE_TIMEOUT_MS : 30_000
     return api.postUrlEncoded<AudioRecording>(
-      `/audio/${audioId}/transcribe`,
-      body.size > 0 ? body : undefined,
-      { silent: true, timeoutMs: AUDIO_TRANSCRIBE_TIMEOUT_MS },
+      `/audio/${audioId}/transcribe${qs ? `?${qs}` : ''}`,
+      undefined,
+      { silent: true, timeoutMs },
     )
   },
 

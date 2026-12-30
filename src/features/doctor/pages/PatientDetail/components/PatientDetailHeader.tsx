@@ -1,11 +1,13 @@
-import type { ChangeEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import type { MonitoringSession } from '@/types/monitoring-session'
 import type { Node, PatientUser } from '@/types'
 import { ActiveSessionInfo } from './ActiveSessionInfo'
 import { PatientAvatarMenu } from './PatientAvatarMenu'
+import { PatientNodeAssignPicker } from './PatientNodeAssignPicker'
 import { SessionElapsedBadge } from './SessionElapsedBadge'
 import './PatientDetailHeader.css'
+import './PatientNodeAssignPicker.css'
 
 export type PatientViewMode = 'live' | 'explore'
 
@@ -26,7 +28,7 @@ interface PatientDetailHeaderProps {
   assignedNodeId: string
   nodes: Node[]
   assigningNode: boolean
-  onNodeChange: (e: ChangeEvent<HTMLSelectElement>) => void
+  onNodeSelect: (nodeId: string | null) => void
   devToolsSlot?: ReactNode
   onEdit: () => void
   onDelete: () => void
@@ -58,13 +60,14 @@ export function PatientDetailHeader({
   assignedNodeId,
   nodes,
   assigningNode,
-  onNodeChange,
+  onNodeSelect,
   devToolsSlot,
   onEdit,
   onDelete,
 }: PatientDetailHeaderProps) {
   const profile = p.patient_profile
   const nodeSelected = Boolean(assignedNodeId)
+  const monitoringToggleDisabled = togglingMonitor || !nodeSelected
 
   return (
     <header className="nilo-pdetail-hdr">
@@ -91,7 +94,8 @@ export function PatientDetailHeader({
               type="button"
               role="switch"
               aria-checked={monitoring}
-              disabled={togglingMonitor}
+              disabled={monitoringToggleDisabled}
+              title={!nodeSelected ? 'Asigna un nodo NILO para activar o detener la monitorización' : undefined}
               className={`nilo-pdetail-hdr__mon-pill${monitoring ? ' nilo-pdetail-hdr__mon-pill--on' : ''}`}
               onClick={onMonitoringToggle}
             >
@@ -149,25 +153,13 @@ export function PatientDetailHeader({
               </button>
             </div>
 
-            <label
-              className={`nilo-pdetail-hdr__node${nodeSelected ? ' nilo-pdetail-hdr__node--selected' : ''}`}
-            >
-              <MaterialIcon name="hub" size={20} />
-              <select
-                value={assignedNodeId}
-                disabled={assigningNode || monitoring}
-                onChange={onNodeChange}
-                aria-label="Nodo"
-                title={monitoring ? 'No se puede cambiar el nodo mientras monitorizas' : undefined}
-              >
-                <option value="">Nodo</option>
-                {nodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PatientNodeAssignPicker
+              nodes={nodes}
+              value={assignedNodeId}
+              disabled={monitoring}
+              assigning={assigningNode}
+              onSelect={onNodeSelect}
+            />
 
             {devToolsSlot}
           </div>

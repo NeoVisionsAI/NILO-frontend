@@ -2,7 +2,12 @@ import { clinicalPatientService } from './clinical-patient.service'
 import { monitoringSessionService } from './monitoring-session.service'
 import { patientService } from './patient.service'
 import type { MonitoringSession } from '@/types/monitoring-session'
+import type {
+  MonitoringLifecycleResponse,
+  NodeNotReadyDetail,
+} from '@/types/monitoring-lifecycle'
 import type { PatientProfile, PatientProfileInput, PatientUser } from '@/types'
+import { ApiError } from './api'
 
 function profileNeedsSync(user: PatientUser, input: PatientProfileInput): boolean {
   const p = user.patient_profile
@@ -42,7 +47,12 @@ export const patientMonitoringService = {
   async start(
     user: PatientUser,
     profileInput: PatientProfileInput,
-  ): Promise<{ user: PatientUser; session: MonitoringSession }> {
+  ): Promise<MonitoringLifecycleResponse> {
+    if (!profileInput.node_id) {
+      throw Object.assign(new Error('Asigna un nodo NILO antes de monitorizar.'), {
+        code: 'NO_NODE_ASSIGNED' as const,
+      })
+    }
     const clinical = await clinicalPatientService.resolveByUserId(user.id)
     if (!clinical) {
       throw Object.assign(new Error('No clinical patient'), { code: 'NO_CLINICAL_PATIENT' as const })
@@ -62,15 +72,32 @@ export const patientMonitoringService = {
       try {
         const session = await monitoringSessionService.get(currentUser.patient_profile.active_session_id)
         if (session.status === 'active') {
-          return { user: currentUser, session }
+          return { user: currentUser, session, node_health: null, mqtt: null }
         }
       } catch {
         /* continuar con start */
       }
     }
 
-    const { user: startedUser, session } = await patientService.monitoringStart(user.id)
-    return { user: startedUser, session }
+    try {
+      return await patientService.monitoringStart(user.id, true)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503) {
+        const detail = err.detail as NodeNotReadyDetail | undefined
+        if (detail?.code === 'node_not_ready' || detail?.health) {
+          throw Object.assign(new Error(detail?.message ?? err.message), {
+            code: 'NODE_NOT_READY' as const,
+            health: detail?.health,
+            httpStatus: 503,
+          })
+        }
+        throw Object.assign(new Error(err.message), { code: 'MQTT_UNAVAILABLE' as const })
+      }
+      if (err instanceof ApiError) {
+        throw Object.assign(new Error(err.message), { code: 'MONITORING_START_FAILED' as const })
+      }
+      throw err
+    }
   },
 
   async stop(
@@ -78,6 +105,11 @@ export const patientMonitoringService = {
     profileInput: PatientProfileInput,
     _hints: { activeSessionId?: string | null } = {},
   ): Promise<PatientUser> {
+    if (!profileInput.node_id) {
+      throw Object.assign(new Error('Asigna un nodo NILO antes de detener la monitorización.'), {
+        code: 'NO_NODE_ASSIGNED' as const,
+      })
+    }
     const stoppedUser = await patientService.monitoringStop(user.id)
 
     if (!profileNeedsSync(stoppedUser, profileInput)) {

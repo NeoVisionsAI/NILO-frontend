@@ -70,6 +70,28 @@
   font-weight: 700;
 }
 
+.nilo-audio-clip__head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.nilo-audio-clip__tx-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--m3-surface-container-high);
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-audio-clip__tx-badge--fail {
+  background: color-mix(in srgb, #dc2626 14%, var(--m3-surface-container-high));
+  color: #b91c1c;
+}
+
 .nilo-audio-clip__wave {
   width: 100%;
   max-width: 100%;

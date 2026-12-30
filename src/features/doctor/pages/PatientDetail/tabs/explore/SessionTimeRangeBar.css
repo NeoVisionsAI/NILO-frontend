@@ -19,6 +19,32 @@
   color: var(--m3-on-surface);
 }
 
+.nilo-explore-range--header {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.nilo-explore-range--header .nilo-explore-range__head {
+  flex-wrap: nowrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.nilo-explore-range--header .nilo-explore-range__title {
+  white-space: nowrap;
+}
+
+.nilo-explore-range--header .nilo-explore-range__activate {
+  margin-left: 0;
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.nilo-explore-range--body-only {
+  margin-bottom: 12px;
+}
+
 .nilo-explore-range__activate {
   margin-left: auto;
   min-height: 36px;

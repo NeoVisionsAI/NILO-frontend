@@ -27,6 +27,19 @@
   font-weight: 600;
 }
 
+.nilo-vtrans--warn {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.nilo-vtrans__error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .nilo-vtrans__head {
   display: flex;
   align-items: center;
