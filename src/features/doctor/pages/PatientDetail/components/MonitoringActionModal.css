@@ -104,6 +104,25 @@
   color: var(--m3-on-surface-variant);
 }
 
+.nilo-mact-modal__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m3-on-surface);
+  cursor: pointer;
+}
+
+.nilo-mact-modal__type-ro {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--m3-surface-container);
+  font-size: 14px;
+}
+
 .nilo-mact-modal__meta {
   margin: 0 0 12px;
   padding: 10px 12px;

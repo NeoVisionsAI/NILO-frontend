@@ -7,6 +7,7 @@ interface ExploreActionsPanelProps {
   typeById: Map<number, MonitoringActionType>
   loading: boolean
   onFinish: (action: MonitoringSessionAction) => void
+  onEdit: (action: MonitoringSessionAction) => void
   finishingId?: string | null
 }
 
@@ -19,6 +20,7 @@ export function ExploreActionsPanel({
   typeById,
   loading,
   onFinish,
+  onEdit,
   finishingId,
 }: ExploreActionsPanelProps) {
   if (loading) {
@@ -39,7 +41,7 @@ export function ExploreActionsPanel({
 
   function renderRow(action: MonitoringSessionAction, incomplete: boolean) {
     const type = typeById.get(action.action_type_id)
-  const title = type?.name ?? `Tipo #${action.action_type_id}`
+    const title = type?.name ?? `Tipo #${action.action_type_id}`
     return (
       <li key={action.id} className="nilo-explore-actions__row">
         <div className="nilo-explore-actions__icon" aria-hidden>
@@ -53,18 +55,24 @@ export function ExploreActionsPanel({
           </span>
           {action.comments ? <p className="nilo-explore-actions__comments">{action.comments}</p> : null}
         </div>
-        {incomplete ? (
-          <button
-            type="button"
-            className="nilo-explore-actions__finish"
-            disabled={finishingId === action.id}
-            onClick={() => onFinish(action)}
-          >
-            {finishingId === action.id ? '…' : 'Finalizar'}
+        <div className="nilo-explore-actions__btns">
+          <button type="button" className="nilo-explore-actions__edit" onClick={() => onEdit(action)}>
+            <MaterialIcon name="edit" size={16} />
+            Editar
           </button>
-        ) : (
-          <span className="nilo-explore-actions__badge">Completada</span>
-        )}
+          {incomplete ? (
+            <button
+              type="button"
+              className="nilo-explore-actions__finish"
+              disabled={finishingId === action.id}
+              onClick={() => onFinish(action)}
+            >
+              {finishingId === action.id ? '…' : 'Finalizar'}
+            </button>
+          ) : (
+            <span className="nilo-explore-actions__badge">Completada</span>
+          )}
+        </div>
       </li>
     )
   }

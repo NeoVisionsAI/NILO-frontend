@@ -32,6 +32,8 @@ import { PhysioExplorePanel } from './explore/PhysioExplorePanel'
 import { ExploreAudioPanel } from './explore/ExploreAudioPanel'
 import { ExploreCondataToolbar } from './explore/ExploreCondataToolbar'
 import { ExploreActionsPanel } from './explore/ExploreActionsPanel'
+import { MonitoringActionModal } from '../components/MonitoringActionModal'
+import '../components/MonitoringActionModal.css'
 import { monitoringActionService } from '@/services/monitoring-action.service'
 import type { MonitoringActionType, MonitoringSessionAction } from '@/types/monitoring-action'
 import { ExploreDeleteButton } from './explore/ExploreDeleteButton'
@@ -106,6 +108,7 @@ export function SessionExploreTab({
   const [actionTypes, setActionTypes] = useState<MonitoringActionType[]>([])
   const [actionsLoading, setActionsLoading] = useState(false)
   const [finishingActionId, setFinishingActionId] = useState<string | null>(null)
+  const [actionEditTarget, setActionEditTarget] = useState<MonitoringSessionAction | null>(null)
 
   const promptDelete = useCallback((action: ExploreDeleteAction) => {
     setPendingDelete(action)
@@ -470,6 +473,7 @@ export function SessionExploreTab({
               typeById={typeById}
               loading={actionsLoading}
               finishingId={finishingActionId}
+              onEdit={(action) => setActionEditTarget(action)}
               onFinish={(action) => {
                 setFinishingActionId(action.id)
                 void monitoringActionService
@@ -712,6 +716,19 @@ export function SessionExploreTab({
           )}
         </div>
       </div>
+      <MonitoringActionModal
+        open={actionEditTarget !== null}
+        userPatientId={userPatientId}
+        session={selectedSession}
+        nodeId={nodeId}
+        actionToEdit={actionEditTarget}
+        onClose={() => setActionEditTarget(null)}
+        onSaved={() => {
+          setActionEditTarget(null)
+          void loadSessionActions()
+        }}
+      />
+
       <ConfirmDialog
         open={pendingDelete != null}
         title={pendingDelete ? `Eliminar ${pendingDelete.entityLabel}` : 'Eliminar'}

@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
+import {
+  actionToLocalInputValue,
+  localInputToActionIso,
+  validateActionInterval,
+} from '@/lib/monitoring-action-datetime'
 import { toast } from '@/lib/toast'
 import { monitoringActionService } from '@/services/monitoring-action.service'
 import type { MonitoringActionType, MonitoringSessionAction } from '@/types/monitoring-action'
@@ -8,27 +13,18 @@ import type { MonitoringSession } from '@/types/monitoring-session'
 import { useClinicalPatientResolution } from './condata/useClinicalPatientResolution'
 import './MonitoringActionModal.css'
 
-export type MonitoringActionModalMode = 'choose' | 'new' | 'finish'
+export type MonitoringActionModalMode = 'choose' | 'new' | 'finish' | 'edit'
 
 interface MonitoringActionModalProps {
   open: boolean
   userPatientId: string
   session: MonitoringSession | null
   nodeId?: string | null
-  /** Si se abre directamente en «nueva» o «finalizar». */
   initialMode?: MonitoringActionModalMode
+  /** Edición de un registro existente (explorar o corrección). */
+  actionToEdit?: MonitoringSessionAction | null
   onClose: () => void
   onSaved?: () => void
-}
-
-function toLocalInputValue(d = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-function localInputToIso(value: string): string {
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString()
 }
 
 export function MonitoringActionModal({
@@ -37,6 +33,7 @@ export function MonitoringActionModal({
   session,
   nodeId,
   initialMode = 'choose',
+  actionToEdit = null,
   onClose,
   onSaved,
 }: MonitoringActionModalProps) {
@@ -48,7 +45,9 @@ export function MonitoringActionModal({
   const [submitting, setSubmitting] = useState(false)
 
   const [typeId, setTypeId] = useState<number | ''>('')
-  const [startedAt, setStartedAt] = useState(() => toLocalInputValue())
+  const [startedAt, setStartedAt] = useState(() => actionToLocalInputValue(new Date()))
+  const [hasEndTime, setHasEndTime] = useState(false)
+  const [endedAt, setEndedAt] = useState(() => actionToLocalInputValue(new Date()))
   const [comments, setComments] = useState('')
   const [finishActionId, setFinishActionId] = useState('')
 
@@ -60,15 +59,34 @@ export function MonitoringActionModal({
     () => openActions.find((a) => a.id === finishActionId) ?? null,
     [finishActionId, openActions],
   )
+  const editType = useMemo(() => {
+    if (!actionToEdit) return null
+    return types.find((t) => t.id === actionToEdit.action_type_id) ?? null
+  }, [actionToEdit, types])
 
   useEffect(() => {
     if (!open) return
+    if (actionToEdit) {
+      setMode('edit')
+      setStartedAt(actionToLocalInputValue(actionToEdit.started_at))
+      setHasEndTime(Boolean(actionToEdit.ended_at))
+      setEndedAt(
+        actionToEdit.ended_at
+          ? actionToLocalInputValue(actionToEdit.ended_at)
+          : actionToLocalInputValue(new Date()),
+      )
+      setComments(actionToEdit.comments ?? '')
+      setTypeId(actionToEdit.action_type_id)
+      return
+    }
     setMode(initialMode)
-    setStartedAt(toLocalInputValue())
+    setStartedAt(actionToLocalInputValue(new Date()))
+    setHasEndTime(false)
+    setEndedAt(actionToLocalInputValue(new Date()))
     setComments('')
     setTypeId('')
     setFinishActionId('')
-  }, [open, initialMode])
+  }, [open, initialMode, actionToEdit])
 
   useEffect(() => {
     if (!open || !session?.id || !clinicalPatient?.id) return
@@ -83,13 +101,13 @@ export function MonitoringActionModal({
         setTypes(typeList)
         const openOnly = actions.filter((a) => !a.ended_at)
         setOpenActions(openOnly)
-        if (initialMode === 'choose' && openOnly.length === 0) {
+        if (!actionToEdit && initialMode === 'choose' && openOnly.length === 0) {
           setMode('new')
         }
-        if (openOnly.length > 0 && !finishActionId) {
+        if (openOnly.length > 0 && !finishActionId && !actionToEdit) {
           setFinishActionId(openOnly[0]!.id)
         }
-        if (typeList.length > 0 && typeId === '') {
+        if (typeList.length > 0 && typeId === '' && !actionToEdit) {
           setTypeId(typeList[0]!.id)
         }
       })
@@ -102,9 +120,22 @@ export function MonitoringActionModal({
     return () => {
       cancelled = true
     }
-  }, [open, session?.id, clinicalPatient?.id, initialMode])
+  }, [open, session?.id, clinicalPatient?.id, initialMode, actionToEdit])
 
   if (!open) return null
+
+  function validateEndOptional(): boolean {
+    if (!hasEndTime) return true
+    if (!endedAt.trim()) {
+      toast.info('Indica la hora de fin o desactiva «Definir hora de fin».')
+      return false
+    }
+    if (!validateActionInterval(startedAt, endedAt)) {
+      toast.error('La hora de fin debe ser igual o posterior al inicio.')
+      return false
+    }
+    return true
+  }
 
   async function submitNew() {
     if (!session || !clinicalPatient || typeId === '') return
@@ -112,14 +143,15 @@ export function MonitoringActionModal({
       toast.info('Describe la acción en comentarios (tipo «Otra»).')
       return
     }
+    if (!validateEndOptional()) return
     setSubmitting(true)
     try {
       await monitoringActionService.create({
         session_id: session.id,
         patient_id: clinicalPatient.id,
         action_type_id: Number(typeId),
-        started_at: localInputToIso(startedAt),
-        ended_at: null,
+        started_at: localInputToActionIso(startedAt),
+        ended_at: hasEndTime ? localInputToActionIso(endedAt) : null,
         comments: comments.trim() || null,
         node_id: nodeId || null,
       })
@@ -128,6 +160,26 @@ export function MonitoringActionModal({
       onClose()
     } catch {
       toast.error('No se pudo registrar la acción.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitEdit() {
+    if (!actionToEdit) return
+    if (!validateEndOptional()) return
+    setSubmitting(true)
+    try {
+      await monitoringActionService.update(actionToEdit.id, {
+        started_at: localInputToActionIso(startedAt),
+        ended_at: hasEndTime ? localInputToActionIso(endedAt) : null,
+        comments: comments.trim() || null,
+      })
+      toast.success('Acción actualizada.')
+      onSaved?.()
+      onClose()
+    } catch {
+      toast.error('No se pudo guardar los cambios.')
     } finally {
       setSubmitting(false)
     }
@@ -153,24 +205,50 @@ export function MonitoringActionModal({
 
   const busy = submitting || loadingMeta || resolving
   const sessionOk = session?.status === 'active'
+  const allowWrite = sessionOk || mode === 'edit'
+
+  const endTimeFields = (
+    <>
+      <label className="nilo-mact-modal__check">
+        <input
+          type="checkbox"
+          checked={hasEndTime}
+          disabled={busy}
+          onChange={(e) => setHasEndTime(e.target.checked)}
+        />
+        <span>Definir hora de fin</span>
+      </label>
+      {hasEndTime ? (
+        <label>
+          <span>Fin</span>
+          <input
+            type="datetime-local"
+            value={endedAt}
+            disabled={busy}
+            onChange={(e) => setEndedAt(e.target.value)}
+          />
+        </label>
+      ) : null}
+    </>
+  )
 
   const dialog = (
     <div className="nilo-mact-modal m3" role="dialog" aria-modal="true">
       <div className="nilo-mact-modal__backdrop" onClick={() => !busy && onClose()} />
       <div className="nilo-mact-modal__panel">
         <header className="nilo-mact-modal__head">
-          <MaterialIcon name="bolt" size={24} />
-          <h2>Acción de monitorización</h2>
+          <MaterialIcon name={mode === 'edit' ? 'edit' : 'bolt'} size={24} />
+          <h2>{mode === 'edit' ? 'Editar acción' : 'Acción de monitorización'}</h2>
           <button type="button" className="nilo-mact-modal__close" onClick={onClose} disabled={busy}>
             <MaterialIcon name="close" size={22} />
           </button>
         </header>
 
-        {!sessionOk ? (
+        {!allowWrite ? (
           <p className="nilo-mact-modal__warn">Necesitas una sesión activa para registrar acciones.</p>
         ) : null}
 
-        {mode === 'choose' && openActions.length > 0 ? (
+        {mode === 'choose' && openActions.length > 0 && !actionToEdit ? (
           <div className="nilo-mact-modal__choose">
             <button type="button" className="nilo-mact-modal__choice" onClick={() => setMode('new')}>
               <MaterialIcon name="add_circle" size={28} />
@@ -181,6 +259,46 @@ export function MonitoringActionModal({
               <span>Finalizar acción en curso</span>
               <small>{openActions.length} abierta(s)</small>
             </button>
+          </div>
+        ) : null}
+
+        {mode === 'edit' && actionToEdit ? (
+          <div className="nilo-mact-modal__form">
+            <p className="nilo-mact-modal__type-ro">
+              <strong>{editType?.name ?? `Tipo #${actionToEdit.action_type_id}`}</strong>
+            </p>
+            <label>
+              <span>Inicio</span>
+              <input
+                type="datetime-local"
+                value={startedAt}
+                disabled={busy}
+                onChange={(e) => setStartedAt(e.target.value)}
+              />
+            </label>
+            {endTimeFields}
+            <label>
+              <span>Comentarios</span>
+              <textarea
+                rows={4}
+                value={comments}
+                disabled={busy}
+                onChange={(e) => setComments(e.target.value)}
+              />
+            </label>
+            <footer className="nilo-mact-modal__actions">
+              <button type="button" className="nilo-mact-modal__btn--ghost" onClick={onClose} disabled={busy}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="nilo-mact-modal__btn--primary"
+                disabled={busy}
+                onClick={() => void submitEdit()}
+              >
+                Guardar cambios
+              </button>
+            </footer>
           </div>
         ) : null}
 
@@ -212,6 +330,7 @@ export function MonitoringActionModal({
                 onChange={(e) => setStartedAt(e.target.value)}
               />
             </label>
+            {endTimeFields}
             <label>
               <span>Comentarios{selectedType?.is_other ? ' (obligatorio)' : ''}</span>
               <textarea
@@ -231,7 +350,7 @@ export function MonitoringActionModal({
               <button
                 type="button"
                 className="nilo-mact-modal__btn--primary"
-                disabled={busy || !sessionOk}
+                disabled={busy || !allowWrite}
                 onClick={() => void submitNew()}
               >
                 Registrar

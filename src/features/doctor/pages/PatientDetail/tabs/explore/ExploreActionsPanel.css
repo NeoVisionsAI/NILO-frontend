@@ -59,6 +59,28 @@
   color: var(--m3-on-surface);
 }
 
+.nilo-explore-actions__btns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.nilo-explore-actions__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .nilo-explore-actions__finish {
   height: 36px;
   padding: 0 14px;
