@@ -41,6 +41,8 @@ import { SessionIngestionDevPanel } from './components/dev/SessionIngestionDevPa
 import { TextNoteQuickModal } from './components/TextNoteQuickModal'
 import './components/TextNoteQuickModal.css'
 import { AudioNoteQuickModal } from './components/AudioNoteQuickModal'
+import { MonitoringActionModal } from './components/MonitoringActionModal'
+import './components/MonitoringActionModal.css'
 import './components/AudioNoteQuickModal.css'
 import { PatientDetailHeader, type PatientViewMode } from './components/PatientDetailHeader'
 import { SessionExploreTab } from './tabs/SessionExploreTab'
@@ -98,6 +100,8 @@ export function PatientDetailPage() {
   const [textNoteModalOpen, setTextNoteModalOpen] = useState(false)
   const [audioNoteModalOpen, setAudioNoteModalOpen] = useState(false)
   const [exploreHeaderChrome, setExploreHeaderChrome] = useState<ReactNode>(null)
+  const [monitoringActionModalOpen, setMonitoringActionModalOpen] = useState(false)
+  const [actionsRefreshKey, setActionsRefreshKey] = useState(0)
 
   const activeSection = findPatientSection(recordSections, activeSectionId) ?? recordSections[0]
 
@@ -251,6 +255,11 @@ export function PatientDetailPage() {
       return
     }
 
+    if (action.actionKey === 'action') {
+      setMonitoringActionModalOpen(true)
+      return
+    }
+
     const section = findPatientSection(recordSections, action.actionKey)
     if (section) {
       openSection(section.id, action)
@@ -384,6 +393,7 @@ export function PatientDetailPage() {
           nodeId={p.patient_profile?.node_id}
           preferredSessionId={ingestionSessionId}
           onCondataHeaderChrome={setExploreHeaderChrome}
+          actionsRefreshKey={actionsRefreshKey}
         />
       )
     }
@@ -402,6 +412,7 @@ export function PatientDetailPage() {
           nodeId={p.patient_profile?.node_id}
           preferredSessionId={ingestionSessionId}
           onCondataHeaderChrome={setExploreHeaderChrome}
+          actionsRefreshKey={actionsRefreshKey}
         />
       )
     }
@@ -589,7 +600,7 @@ export function PatientDetailPage() {
             </button>
           ) : null
         }
-        onEdit={() => toast.info('Edición de paciente próximamente.')}
+        onEdit={() => navigate(`${ROOT_PATHS.doctor}/pacientes/${p.id}/editar`)}
         onDelete={() => setConfirmDelete(true)}
       />
 
@@ -655,6 +666,15 @@ export function PatientDetailPage() {
         sessionLoading={loadingActiveSession}
         monitoringActive={monitoring}
         onClose={() => setAudioNoteModalOpen(false)}
+      />
+
+      <MonitoringActionModal
+        open={monitoringActionModalOpen}
+        userPatientId={p.id}
+        session={activeMonitoringSession}
+        nodeId={assignedNodeId || undefined}
+        onClose={() => setMonitoringActionModalOpen(false)}
+        onSaved={() => setActionsRefreshKey((k) => k + 1)}
       />
 
       <ConfirmDialog

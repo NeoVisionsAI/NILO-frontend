@@ -4,6 +4,7 @@ import './ExploreSideNav.css'
 
 export type ExploreSection =
   | 'summary'
+  | 'actions'
   | 'face'
   | 'pose'
   | 'voice'
@@ -31,6 +32,7 @@ const PRIMARY: Array<{ id: ExploreSection; label: string; icon: string }> = [
 ]
 
 const DATA_CATEGORIES: NavCategory[] = [
+  { id: 'actions', label: 'Acciones', icon: 'bolt' },
   { id: 'face', label: 'Expresión facial', icon: 'face' },
   { id: 'pose', label: 'Postura', icon: 'accessibility_new' },
   { id: 'voice', label: 'Notas de voz', icon: 'record_voice_over' },
@@ -90,7 +92,7 @@ export function ExploreSideNav({
 
       <p className="nilo-explore-nav__group">Datos de sesión</p>
       {!sessionSelected && (
-        <p className="nilo-explore-nav__hint">Elige una sesión en la cabecera.</p>
+        <p className="nilo-explore-nav__hint">Elige una sesión arriba a la derecha.</p>
       )}
       {DATA_CATEGORIES.map((cat) => {
         const count = categoryBadge(cat, overview, audioClipCounts)

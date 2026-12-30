@@ -1,0 +1,24 @@
+.nilo-explore-ctools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  max-width: min(100%, 720px);
+}
+
+.nilo-explore-ctools .nilo-explore__head-tools {
+  margin-left: 0;
+}
+
+@media (max-width: 900px) {
+  .nilo-explore-ctools {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 100%;
+  }
+
+  .nilo-explore-ctools .nilo-explore-sess {
+    max-width: none;
+  }
+}

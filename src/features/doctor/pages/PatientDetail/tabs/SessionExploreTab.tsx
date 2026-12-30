@@ -30,7 +30,10 @@ import { ExploreLandmarksPanel } from './explore/ExploreLandmarksPanel'
 import { PatientExploreSummary } from './explore/PatientExploreSummary'
 import { PhysioExplorePanel } from './explore/PhysioExplorePanel'
 import { ExploreAudioPanel } from './explore/ExploreAudioPanel'
-import { ExploreSessionHeaderActions } from './explore/ExploreSessionPicker'
+import { ExploreCondataToolbar } from './explore/ExploreCondataToolbar'
+import { ExploreActionsPanel } from './explore/ExploreActionsPanel'
+import { monitoringActionService } from '@/services/monitoring-action.service'
+import type { MonitoringActionType, MonitoringSessionAction } from '@/types/monitoring-action'
 import { ExploreDeleteButton } from './explore/ExploreDeleteButton'
 import type { ExploreDeleteAction } from './explore/explore-delete-types'
 import { SessionTimeRangeBar } from './explore/SessionTimeRangeBar'
@@ -39,11 +42,14 @@ import './explore/ExploreSideNav.css'
 import './explore/ExploreAudioPanel.css'
 import './explore/PatientExploreSummary.css'
 import './explore/ExploreSessionPicker.css'
+import './explore/ExploreCondataToolbar.css'
+import './explore/ExploreActionsPanel.css'
 import './explore/ExploreDeleteButton.css'
 import './explore/SessionTimeRangeBar.css'
 
 const SECTION_TITLES: Record<ExploreSection, string> = {
   summary: 'Resumen del paciente',
+  actions: 'Acciones',
   face: 'Expresión facial',
   pose: 'Postura / esqueleto',
   voice: 'Notas de voz',
@@ -62,6 +68,7 @@ interface SessionExploreTabProps {
   preferredSessionId?: string | null
   /** Controles compactos (filtro temporal) en cabecera «Explorar datos». */
   onCondataHeaderChrome?: (node: ReactNode) => void
+  actionsRefreshKey?: number
 }
 
 export function SessionExploreTab({
@@ -69,6 +76,7 @@ export function SessionExploreTab({
   nodeId,
   preferredSessionId,
   onCondataHeaderChrome,
+  actionsRefreshKey = 0,
 }: SessionExploreTabProps) {
   const { clinicalPatient, loading: resolving } = useClinicalPatientResolution(userPatientId)
   const [sessions, setSessions] = useState<MonitoringSession[]>([])
@@ -94,6 +102,10 @@ export function SessionExploreTab({
   })
   const [pendingDelete, setPendingDelete] = useState<ExploreDeleteAction | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const [sessionActions, setSessionActions] = useState<MonitoringSessionAction[]>([])
+  const [actionTypes, setActionTypes] = useState<MonitoringActionType[]>([])
+  const [actionsLoading, setActionsLoading] = useState(false)
+  const [finishingActionId, setFinishingActionId] = useState<string | null>(null)
 
   const promptDelete = useCallback((action: ExploreDeleteAction) => {
     setPendingDelete(action)
@@ -168,31 +180,76 @@ export function SessionExploreTab({
     [fromMs, timeFilterOn, toMs],
   )
 
+  const typeById = useMemo(() => new Map(actionTypes.map((t) => [t.id, t])), [actionTypes])
+
+  const loadSessionActions = useCallback(async () => {
+    if (!clinicalPatient?.id || !selectedSessionId) {
+      setSessionActions([])
+      return
+    }
+    setActionsLoading(true)
+    try {
+      const [types, list] = await Promise.all([
+        actionTypes.length > 0
+          ? Promise.resolve(actionTypes)
+          : monitoringActionService.listTypes('es'),
+        monitoringActionService.list({
+          session_id: selectedSessionId,
+          patient_id: clinicalPatient.id,
+        }),
+      ])
+      if (actionTypes.length === 0) setActionTypes(types)
+      setSessionActions(list)
+    } catch {
+      toast.error('No se pudieron cargar las acciones.')
+    } finally {
+      setActionsLoading(false)
+    }
+  }, [actionTypes, clinicalPatient?.id, selectedSessionId])
+
+  useEffect(() => {
+    if (exploreSection === 'actions') void loadSessionActions()
+  }, [exploreSection, loadSessionActions, actionsRefreshKey])
+
   useEffect(() => {
     if (!onCondataHeaderChrome) return undefined
-    const showBar = exploreSection !== 'summary' && Boolean(selectedSession)
-    if (!showBar || !selectedSession) {
+    if (!clinicalPatient) {
       onCondataHeaderChrome(null)
       return () => onCondataHeaderChrome(null)
     }
+    const dateSlot =
+      exploreSection !== 'summary' && exploreSection !== 'actions' && selectedSession ? (
+        <SessionTimeRangeBar
+          layout="header"
+          session={selectedSession}
+          enabled={timeFilterOn}
+          onEnabledChange={setTimeFilterOn}
+          rangePct={timeRangePct}
+          onRangePctChange={setTimeRangePct}
+          fromMs={fromMs}
+          toMs={toMs}
+        />
+      ) : null
     onCondataHeaderChrome(
-      <SessionTimeRangeBar
-        layout="header"
-        session={selectedSession}
-        enabled={timeFilterOn}
-        onEnabledChange={setTimeFilterOn}
-        rangePct={timeRangePct}
-        onRangePctChange={setTimeRangePct}
-        fromMs={fromMs}
-        toMs={toMs}
+      <ExploreCondataToolbar
+        sessions={sessions}
+        selectedSessionId={selectedSessionId}
+        sessionsLoading={sessionsLoading}
+        onSessionChange={setSelectedSessionId}
+        onViewAll={() => toast.info('«Ver todo»: próximamente.')}
+        dateFilterSlot={dateSlot}
       />,
     )
     return () => onCondataHeaderChrome(null)
   }, [
+    clinicalPatient,
     exploreSection,
     fromMs,
     onCondataHeaderChrome,
     selectedSession,
+    selectedSessionId,
+    sessions,
+    sessionsLoading,
     timeFilterOn,
     timeRangePct,
     toMs,
@@ -319,7 +376,7 @@ export function SessionExploreTab({
   )
 
   const refreshAfterDelete = useCallback(async () => {
-    if (!selectedSessionId || exploreSection === 'summary') return
+    if (!selectedSessionId || exploreSection === 'summary' || exploreSection === 'actions') return
     await loadCategory(exploreSection as ExploreCategory)
     try {
       const o = await monitoringSessionService.overview(selectedSessionId, { silent: true })
@@ -336,7 +393,7 @@ export function SessionExploreTab({
 
   useEffect(() => {
     if (!selectedSessionId) return
-    if (exploreSection === 'summary') return
+    if (exploreSection === 'summary' || exploreSection === 'actions') return
     void loadCategory(exploreSection as ExploreCategory)
   }, [exploreSection, loadCategory, selectedSessionId])
 
@@ -379,8 +436,10 @@ export function SessionExploreTab({
     .filter((n) => !textQuery || n.body.toLowerCase().includes(textQuery))
   const filteredPhysio = physioReadings.filter((r) => inSessionRange(r.timestamp))
 
-  const showDataPane = exploreSection !== 'summary' && Boolean(selectedSessionId)
-  const showSessionTimeBar = exploreSection !== 'summary' && Boolean(selectedSession)
+  const showDataPane =
+    exploreSection !== 'summary' && exploreSection !== 'actions' && Boolean(selectedSessionId)
+  const showSessionTimeBar =
+    exploreSection !== 'summary' && exploreSection !== 'actions' && Boolean(selectedSession)
 
   const isLandmarkSection = exploreSection === 'face' || exploreSection === 'pose'
   const landmarkSectionReady = category === exploreSection
@@ -400,17 +459,34 @@ export function SessionExploreTab({
       <div className="nilo-explore__main">
         <header className="nilo-explore__pane-head">
           <h2 className="nilo-explore__pane-title">{SECTION_TITLES[exploreSection]}</h2>
-          <ExploreSessionHeaderActions
-            sessions={sessions}
-            selectedSessionId={selectedSessionId}
-            sessionsLoading={sessionsLoading}
-            onSessionChange={setSelectedSessionId}
-            onViewAll={() => toast.info('«Ver todo»: próximamente. Puede ser costoso en sesiones largas.')}
-          />
         </header>
 
         <div className="nilo-explore__pane-scroll">
           {exploreSection === 'summary' && <PatientExploreSummary stats={patientStats} />}
+
+          {exploreSection === 'actions' && selectedSessionId ? (
+            <ExploreActionsPanel
+              actions={sessionActions}
+              typeById={typeById}
+              loading={actionsLoading}
+              finishingId={finishingActionId}
+              onFinish={(action) => {
+                setFinishingActionId(action.id)
+                void monitoringActionService
+                  .update(action.id, { ended_at: new Date().toISOString() })
+                  .then(() => {
+                    toast.success('Acción finalizada.')
+                    return loadSessionActions()
+                  })
+                  .catch(() => toast.error('No se pudo finalizar.'))
+                  .finally(() => setFinishingActionId(null))
+              }}
+            />
+          ) : null}
+
+          {exploreSection === 'actions' && !selectedSessionId ? (
+            <p className="nilo-explore__placeholder">Elige una sesión para ver las acciones.</p>
+          ) : null}
 
           {showSessionTimeBar && selectedSession && (
             <SessionTimeRangeBar

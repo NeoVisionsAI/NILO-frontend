@@ -1,15 +1,113 @@
 .nilo-summary {
-  flex: 1;
   position: relative;
+  padding: 24px 28px 48px;
   min-height: 100%;
-  overflow: hidden;
+}
+
+.nilo-summary__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.nilo-summary__hero h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.nilo-summary__hero p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-summary__loading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m3-primary);
+}
+
+.nilo-summary__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.nilo-summary__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container-low);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.nilo-summary__tile-icon {
+  color: var(--m3-primary);
+}
+
+.nilo-summary__tile-val {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--m3-on-surface);
+}
+
+.nilo-summary__tile-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-summary__charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.nilo-summary__chart-card {
+  padding: 16px 18px 8px;
+  border-radius: 18px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container-lowest, #fff);
+}
+
+.nilo-summary__chart-card--wide {
+  grid-column: 1 / -1;
+}
+
+.nilo-summary__chart-card h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.nilo-summary__footnote {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--m3-on-surface-variant);
 }
 
 .nilo-summary__dots {
   position: absolute;
   inset: 0;
-  opacity: 0.03;
   pointer-events: none;
-  background-image: radial-gradient(var(--m3-primary) 1px, transparent 1px);
-  background-size: 40px 40px;
+  opacity: 0.35;
+  background-image: radial-gradient(circle at 1px 1px, var(--m3-outline-variant) 1px, transparent 0);
+  background-size: 24px 24px;
+  z-index: -1;
+}
+
+@media (max-width: 900px) {
+  .nilo-summary__charts {
+    grid-template-columns: 1fr;
+  }
 }

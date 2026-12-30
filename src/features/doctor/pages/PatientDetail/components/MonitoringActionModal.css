@@ -1,0 +1,155 @@
+.nilo-mact-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.nilo-mact-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.nilo-mact-modal__panel {
+  position: relative;
+  width: min(480px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--m3-surface-container-lowest, #fff);
+  border: 1px solid var(--m3-outline-variant);
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.2);
+}
+
+.nilo-mact-modal__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.nilo-mact-modal__head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.nilo-mact-modal__close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.nilo-mact-modal__warn {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 12%, var(--m3-surface));
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.nilo-mact-modal__choose {
+  display: grid;
+  gap: 12px;
+}
+
+.nilo-mact-modal__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container);
+  cursor: pointer;
+  text-align: left;
+  font-weight: 700;
+}
+
+.nilo-mact-modal__choice small {
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-mact-modal__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-mact-modal__form select,
+.nilo-mact-modal__form input,
+.nilo-mact-modal__form textarea {
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--m3-outline-variant);
+  font-family: inherit;
+}
+
+.nilo-mact-modal__hint {
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-mact-modal__meta {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--m3-surface-container);
+  font-size: 13px;
+}
+
+.nilo-mact-modal__meta dt {
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.nilo-mact-modal__meta dd {
+  margin: 0 0 8px;
+}
+
+.nilo-mact-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.nilo-mact-modal__btn--ghost {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--m3-outline-variant);
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nilo-mact-modal__btn--primary {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  border: none;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nilo-mact-modal__btn--primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

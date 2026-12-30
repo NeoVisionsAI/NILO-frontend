@@ -47,7 +47,7 @@ export function SessionTimeRangeBar({
   const head = (
     <div className="nilo-explore-range__head">
       <MaterialIcon name="filter_alt" size={layout === 'header' ? 16 : 18} />
-      <span className="nilo-explore-range__title">Filtro temporal en sesión</span>
+      <span className="nilo-explore-range__title">Filtrar por fecha</span>
       <button
         type="button"
         className={`nilo-explore-range__activate${enabled ? ' nilo-explore-range__activate--on' : ''}`}

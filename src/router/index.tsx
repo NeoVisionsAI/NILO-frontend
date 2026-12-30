@@ -19,6 +19,7 @@ import {
   DoctorLayout,
   SummaryPage,
   AddPatientPage,
+  EditPatientPage,
   AddNodePage,
   CardmedProvisionPage,
   PatientsListPage,
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
       { index: true, element: <SummaryPage /> },
       { path: 'pacientes', element: <PatientsListPage /> },
       { path: 'pacientes/nuevo', element: <AddPatientPage /> },
+      { path: 'pacientes/:patientId/editar', element: <EditPatientPage /> },
       { path: 'nodos/nuevo', element: <AddNodePage /> },
       { path: 'dispositivos/cardmed', element: <CardmedProvisionPage /> },
       {
